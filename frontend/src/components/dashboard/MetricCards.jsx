@@ -31,32 +31,32 @@ export default function MetricCards({ totalUsers, churnPct, revenueWeightedPct, 
       {[
         { 
           id: 'market',
-          icon: Users, label: 'Market Footprint', value: totalUsers.toLocaleString(), 
-          sub: 'Total Profiles', color: '#6366f1', bg: 'rgba(99,102,241,0.08)',
-          desc: 'Overall customer base being monitored.',
-          logic: `Computed from: Count of unique User IDs in the active dataset (${totalUsers.toLocaleString()} profiles).`
+          icon: Users, label: 'Total Customers', value: totalUsers.toLocaleString(), 
+          sub: 'People in your data', color: '#6366f1', bg: 'rgba(99,102,241,0.08)',
+          desc: 'This is how many customer records we found in your uploaded file.',
+          logic: `We counted ${totalUsers.toLocaleString()} unique customers in your dataset. Each one has been analysed for churn risk.`
         },
         { 
           id: 'risk',
-          icon: AlertTriangle, label: 'Baseline Churn Risk', value: `${churnPct}%`, 
-          sub: 'Unweighted Mean', color: '#f43f5e', bg: 'rgba(244,63,94,0.08)',
-          desc: `Average churn probability across all ${totalUsers} users. Revenue-weighted: ${revenueWeightedPct}%.`,
-          logic: `[WHY THIS MATTERS]: This is the primary indicator of your overall churn rate. It represents the probability that any given customer will leave in the next 30-180 days. [CALCULATION]: Mean(All User Churn Probabilities).`
+          icon: AlertTriangle, label: 'Customers at Risk of Leaving', value: `${churnPct}%`, 
+          sub: 'Churn Risk Score', color: '#f43f5e', bg: 'rgba(244,63,94,0.08)',
+          desc: `About ${churnPct} out of every 100 customers may stop using your product soon. Revenue-weighted risk: ${revenueWeightedPct}%.`,
+          logic: `This number tells you how many customers are likely to leave. A score of ${churnPct}% means roughly ${churnPct} people out of every 100 are showing warning signs. The AI calculated this by studying each person's buying habits, frequency, and recent activity.`
         },
         { 
           id: 'exposure',
-          icon: DollarSign, label: 'Revenue Exposure', value: formatCurrency(revAtRisk), 
-          sub: `${projectionDays}-Day Forward Projection`, color: '#f59e0b', bg: 'rgba(245,158,11,0.08)',
-          desc: `Total estimated revenue at risk over a ${projectionDays}-day forecast horizon.`,
-          logic: `[WHY THIS MATTERS]: This turns "risk percentages" into real money. It helps you prioritize high-value users who are at risk. [CALCULATION]: Σ(Spending Velocity × ${projectionDays}-Day Forward Projection × Churn Prob).`
+          icon: DollarSign, label: 'Revenue You Could Lose', value: formatCurrency(revAtRisk), 
+          sub: `${projectionDays}-day forecast`, color: '#f59e0b', bg: 'rgba(245,158,11,0.08)',
+          desc: `If nothing is done, this is roughly how much revenue could be lost over the next ${projectionDays} days.`,
+          logic: `This turns the "churn risk percentage" into actual money. It shows how much revenue is at stake if the at-risk customers stop buying. Calculated by multiplying each at-risk customer's average spend by the probability they leave.`
         },
         { 
           id: 'capture',
-          icon: Target, label: 'Recovery Capture', value: formatCurrency(potentialSaved), 
-          sub: 'Actionable ROI', color: '#10b981', bg: 'rgba(16,185,129,0.08)', 
+          icon: Target, label: 'Revenue You Can Save', value: formatCurrency(potentialSaved), 
+          sub: 'Estimated recovery', color: '#10b981', bg: 'rgba(16,185,129,0.08)', 
           action: 'simulation',
-          desc: 'Revenue we can save via AI-driven interventions.',
-          logic: `[WHY THIS MATTERS]: This is your goal. It represents how much money you can "claw back" by running the recommended campaigns. [CALCULATION]: (Revenue Exposure) × (AI Model Accuracy × 0.5).`
+          desc: 'This is how much revenue you can recover by taking action using the recommendations in your Action Playbook.',
+          logic: `This is your opportunity. By following FinSight's suggested campaigns and outreach, you can win back a portion of at-risk customers and protect this amount of revenue. Click "Action Playbook" to see exactly what to do.`
         },
       ].map(({ id, icon: Icon, label, value, sub, color, bg, action, desc, logic }, i) => (
         <FormulaTooltip 
@@ -99,7 +99,7 @@ export default function MetricCards({ totalUsers, churnPct, revenueWeightedPct, 
                 onMouseOver={(e) => { e.currentTarget.style.background = `${color}25`; }}
                 onMouseOut={(e) => { e.currentTarget.style.background = bg; }}
               >
-                <Zap size={14} /> Open Decision Tuner &rarr;
+                <Zap size={14} /> See My Action Plan &rarr;
               </div>
             )}
           </motion.div>

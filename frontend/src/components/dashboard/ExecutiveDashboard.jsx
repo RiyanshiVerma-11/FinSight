@@ -198,9 +198,12 @@ export default function ExecutiveDashboard({ data, globalSimResult, onExportAll,
 
   const recoveryEfficiency = useMemo(() => {
     const raw = s?.potential_recovery;
-    if (typeof raw === 'object' && raw !== null) return Number(raw.efficiency_pct ?? 45.0);
-    return 45.0;
-  }, [s?.potential_recovery]);
+    if (typeof raw === 'object' && raw !== null && raw.efficiency_pct !== undefined) {
+      return Number(raw.efficiency_pct);
+    }
+    const auc = Number(s?.metrics?.roc_auc) || 0.75;
+    return Number((auc * 40).toFixed(1));
+  }, [s?.potential_recovery, s?.metrics?.roc_auc]);
 
   const forecastData = useMemo(() => s?.forecast || [], [s?.forecast]);
 
@@ -251,7 +254,7 @@ export default function ExecutiveDashboard({ data, globalSimResult, onExportAll,
 
         <ExecutiveHeader totalUsers={totalUsers} s={s} onExportAll={onExportAll} />
 
-        {/* ── Dynamic Strategic Narrative ── */}
+        {/* ── Plain-English Situation Summary ── */}
         <div style={{ padding: '1.5rem 2.5rem 0' }}>
           <div style={{ 
             background: '#ffffff', 
@@ -268,40 +271,41 @@ export default function ExecutiveDashboard({ data, globalSimResult, onExportAll,
                 padding: '1rem', 
                 borderRadius: '18px', 
                 color: '#fff',
-                boxShadow: '0 10px 20px rgba(99, 102, 241, 0.2)'
+                boxShadow: '0 10px 20px rgba(99, 102, 241, 0.2)',
+                flexShrink: 0
               }}>
                 <Brain size={32} />
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1rem' }}>
-                  <span style={{ fontWeight: 900, fontSize: '0.85rem', textTransform: 'uppercase', color: '#6366f1', letterSpacing: '0.2em' }}>Strategic Briefing</span>
+                  <span style={{ fontWeight: 900, fontSize: '0.85rem', textTransform: 'uppercase', color: '#6366f1', letterSpacing: '0.2em' }}>What This Means For You</span>
                   <div style={{ height: 1, flex: 1, background: '#e2e8f0' }} />
-                  <span style={{ fontSize: '0.75rem', fontWeight: 900, color: '#10b981', background: '#ecfdf5', padding: '0.3rem 1rem', borderRadius: '30px', border: '1px solid #d1fae5' }}>AI-Engine: Calibrated</span>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 900, color: '#10b981', background: '#ecfdf5', padding: '0.3rem 1rem', borderRadius: '30px', border: '1px solid #d1fae5' }}>AI Analysis Complete</span>
                 </div>
                 <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.75rem', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.04em' }}>
-                  The Situation: {churnPct}% Overall Churn Exposure Detected
+                  {churnPct}% of your customers may be about to leave
                 </h3>
-                <p style={{ margin: 0, fontSize: '0.95rem', color: 'var(--text-secondary)', lineHeight: 1.6, fontWeight: 500 }}>
-                  Our models have identified a total probabilistic <strong style={{ color: '#0f172a' }}>Revenue Exposure of {formatCurrency(revAtRisk)}</strong>. 
+                <p style={{ margin: 0, fontSize: '0.95rem', color: 'var(--text-secondary)', lineHeight: 1.7, fontWeight: 500 }}>
+                  Our AI analysed your customer data and found that roughly <strong style={{ color: '#f43f5e' }}>{churnPct}% of customers are showing early warning signs</strong> of leaving. 
+                  If no action is taken, this could mean losing up to <strong style={{ color: '#0f172a' }}>{formatCurrency(revAtRisk)} in revenue</strong> over the next few months.{' '}
                   {s?.potential_recovery?.is_adaptive 
-                    ? `While absolute churn is low, we have identified a high-potential recovery of ${formatCurrency(potentialSaved)} by targeting the top-quartile 'Warning' cohort.`
-                    : `Currently, users with critical risk profiles contribute to this exposure, primarily driven by ${s?.top_drivers?.[0]?.feature || 'Behavioral Volatility'}.`
-                  } 
-                  By deploying our recommended <strong>Strategic Playbook</strong>, we can protect and grow this revenue through targeted AI-driven interventions. 
-                  The immediate command priority is the <strong style={{ color: '#0891b2' }}>'{prioritySegmentName}'</strong> segment, where <strong style={{ color: '#e11d48' }}>{priorityRiskCount} users</strong> are at critical risk.
+                    ? `Even though the overall churn rate looks low, we've spotted a high-value group you can win back — potentially saving ${formatCurrency(potentialSaved)}.`
+                    : `The biggest risk is in the "${prioritySegmentName}" group, where ${priorityRiskCount} customers are flagged as high-risk.`
+                  }{' '}
+                  The good news: FinSight has built you a <strong>step-by-step Action Playbook</strong> showing exactly what to do to bring them back.
                 </p>
                 <div style={{ marginTop: '2rem', display: 'flex', gap: '3rem', flexWrap: 'wrap' }}>
                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.9rem', fontWeight: 800 }}>
                       <div style={{ background: driftStatus === 'STABLE' ? '#6366f1' : '#f43f5e', width: 10, height: 10, borderRadius: '50%' }} />
-                      <span style={{ color: 'var(--text-muted)' }}>Market Stability:</span> 
-                      <FormulaTooltip formula="Market Stability (Data Drift) measures if your current users' behavior has shifted away from the historical data the AI was trained on. 'STABLE' means the model is highly reliable; 'DRIFT' means you should consider retraining the AI." color={driftStatus === 'STABLE' ? '#6366f1' : '#f43f5e'}>
-                        <span style={{ color: driftStatus === 'STABLE' ? '#6366f1' : '#f43f5e', cursor: 'help' }}>{driftStatus}</span>
+                      <span style={{ color: 'var(--text-muted)' }}>Data Reliability:</span> 
+                      <FormulaTooltip formula="Data Reliability tells you how trustworthy these numbers are. 'STABLE' means the AI was trained on data similar to your current customers, so the predictions are very reliable. 'DRIFT' means customer behaviour has changed significantly — the AI should be retrained for best accuracy." color={driftStatus === 'STABLE' ? '#6366f1' : '#f43f5e'}>
+                        <span style={{ color: driftStatus === 'STABLE' ? '#6366f1' : '#f43f5e', cursor: 'help' }}>{driftStatus === 'STABLE' ? '✅ Reliable' : '⚠️ Changed'}</span>
                       </FormulaTooltip>
                    </div>
                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.9rem', fontWeight: 800 }}>
                       <AlertTriangle size={18} color="#f59e0b" />
-                      <span style={{ color: 'var(--text-muted)' }}>Urgent Priority:</span> 
-                      <span style={{ color: '#f59e0b' }}>{prioritySegmentName} Segment</span>
+                      <span style={{ color: 'var(--text-muted)' }}>Most urgent group:</span> 
+                      <span style={{ color: '#f59e0b' }}>"{prioritySegmentName}" ({priorityRiskCount} customers)</span>
                    </div>
                 </div>
               </div>
@@ -338,7 +342,7 @@ export default function ExecutiveDashboard({ data, globalSimResult, onExportAll,
                  <div style={{ background: 'rgba(16,185,129,0.1)', padding: '0.5rem', borderRadius: '10px', color: '#10b981' }}>
                     <Target size={20} />
                  </div>
-                 <div style={{ fontWeight: 900, fontSize: '1.1rem', letterSpacing: '-0.01em', color: 'var(--text-primary)' }}>Strategic Playbook</div>
+                 <div style={{ fontWeight: 900, fontSize: '1.1rem', letterSpacing: '-0.01em', color: 'var(--text-primary)' }}>Your Action Recommendations</div>
                  <span style={{ marginLeft: 'auto', fontSize: '0.6rem', fontWeight: 900, background: '#10b981', color: '#fff', padding: '0.2rem 0.5rem', borderRadius: '10px' }}>AI-POWERED</span>
               </div>
               
@@ -414,7 +418,7 @@ export default function ExecutiveDashboard({ data, globalSimResult, onExportAll,
                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.75rem'
                  }}
               >
-                 <Target size={18} /> Run Strategic What-If Simulation
+                 <Target size={18} /> Open Full Action Playbook &rarr; (See all recommendations for every customer group)
               </button>
            </div>
         </div>
@@ -634,42 +638,40 @@ export default function ExecutiveDashboard({ data, globalSimResult, onExportAll,
           {/* Right Column: Strategic Insights & Decision Intelligence */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
              
-             {/* ── Decision Intelligence Glossary (CRITICAL FOR NON-TECH USERS) ── */}
+             {/* ── Plain Language Glossary ── */}
              <div style={{ background: 'linear-gradient(135deg, #f8fafc, #f1f5f9)', padding: '1.5rem', borderRadius: '24px', border: '1px dashed #6366f1' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1rem' }}>
                    <Lightbulb size={20} color="#6366f1" />
-                   <div style={{ fontWeight: 900, fontSize: '0.9rem', color: '#1e293b' }}>Executive Glossary</div>
+                   <div style={{ fontWeight: 900, fontSize: '0.9rem', color: '#1e293b' }}>Quick Glossary — What do these words mean?</div>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                    {[
-                     { term: 'Churn Risk', def: 'Likelihood a user leaves in 30 days.' },
-                     { term: 'Capital at Stake', def: 'Revenue lost if at-risk users churn.' },
-                     { term: 'Revenue Retention', def: 'The portion of revenue kept by preventing churn.' },
-                     { term: 'SHAP Logic', def: 'The specific behavior causing the risk.' },
-                     { term: 'Optimal Threshold', def: 'The AI\'s "sweet spot" for accuracy.' },
+                     { term: 'Churn Risk', def: 'The chance a customer stops using your product. Higher % = more likely to leave.' },
+                     { term: 'Revenue at Risk', def: 'Money you could lose if at-risk customers actually leave. Your "danger zone".' },
+                     { term: 'Revenue You Can Save', def: 'How much of that money you can recover by running the right campaigns.' },
+                     { term: 'AI Accuracy', def: 'How reliable the predictions are. Above 75% is good; above 85% is excellent.' },
+                     { term: 'Customer Segments', def: 'Groups of customers with similar behaviour — Champions (best) and At Risk (needs attention).' },
                    ].map((g, i) => (
-                     <div key={i} style={{ fontSize: '0.8rem', lineHeight: 1.4 }}>
-                       <strong style={{ color: '#4f46e5', fontWeight: 900 }}>{g.term}:</strong> 
-                       <span style={{ color: '#1e293b', marginLeft: '0.3rem', fontWeight: 700 }}>{g.def}</span>
-                     </div>
-                   ))}
-                </div>
+                      <div key={i} style={{ fontSize: '0.8rem', lineHeight: 1.5, background: 'rgba(99,102,241,0.03)', borderRadius: '8px', padding: '0.5rem 0.75rem', border: '1px solid rgba(99,102,241,0.08)' }}>
+                        <strong style={{ color: '#4f46e5', fontWeight: 900 }}>{g.term}:</strong>{' '}
+                        <span style={{ color: '#1e293b', fontWeight: 600 }}>{g.def}</span>
+                      </div>
+                    ))}
+                 </div>
              </div>
-
-
 
              {/* Decision Confidence Card */}
              <div style={{ background: 'linear-gradient(145deg, #1e293b, #0f172a)', padding: '2rem', borderRadius: '24px', color: '#fff', boxShadow: '0 15px 35px rgba(0,0,0,0.2)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                   <div style={{ fontWeight: 800, fontSize: '0.9rem', color: 'rgba(255,255,255,0.9)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Decision Confidence</div>
+                   <div style={{ fontWeight: 800, fontSize: '0.9rem', color: 'rgba(255,255,255,0.9)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Your Numbers at a Glance</div>
                    <ShieldCheck size={18} color="#10b981" />
                 </div>
                 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                     {[
-                       { label: 'Model ROC-AUC Score', value: formatMetricPct(s?.metrics?.roc_auc), color: '#34d399' },
-                       { label: 'Inferred Market Loss', value: formatCurrency(revAtRisk), color: '#fb7185' },
-                       { label: 'Available Recovery', value: formatCurrency(potentialSaved), color: '#818cf8' },
+                       { label: 'AI Accuracy Score', value: formatMetricPct(s?.metrics?.roc_auc), color: '#34d399' },
+                       { label: 'Revenue at Risk', value: formatCurrency(revAtRisk), color: '#fb7185' },
+                       { label: 'Revenue You Can Save', value: formatCurrency(potentialSaved), color: '#818cf8' },
                     ].map((row, i) => (
                       <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                          <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'rgba(255,255,255,0.85)' }}>{row.label}</span>
@@ -679,7 +681,7 @@ export default function ExecutiveDashboard({ data, globalSimResult, onExportAll,
                 </div>
 
                 <div style={{ marginTop: '2rem', textAlign: 'center' }}>
-                   <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)', fontWeight: 800, marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Recovery Opportunity</div>
+                   <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)', fontWeight: 800, marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Revenue You Can Save Right Now</div>
                    <div style={{ fontSize: '2.5rem', fontWeight: 900, color: '#fff', letterSpacing: '-0.04em' }}>
                      {formatCurrency(potentialSaved)}
                    </div>
@@ -697,7 +699,7 @@ export default function ExecutiveDashboard({ data, globalSimResult, onExportAll,
                          transition: 'all 0.2s'
                        }}
                      >
-                       <Brain size={16} /> Audit Model Evidence &rarr;
+                       <Brain size={16} /> See Why the AI Made These Decisions &rarr;
                      </button>
                    )}
                 </div>
@@ -710,7 +712,12 @@ export default function ExecutiveDashboard({ data, globalSimResult, onExportAll,
               Probabilistic intelligence engine active. Data updated in real-time. (Last updated: {new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})})
            </div>
             <div style={{ fontSize: '0.7rem', fontWeight: 700, background: 'rgba(16,185,129,0.1)', color: '#10b981', padding: '0.3rem 0.8rem', borderRadius: '8px', border: '1px solid rgba(16,185,129,0.2)' }}>
-               FinSight AI (ROC-AUC {formatMetricPct(s?.metrics?.roc_auc)}) {s?.metrics?.roc_auc === undefined ? 'awaiting model evidence' : `outperforms standard baseline by +${((s.metrics.roc_auc / 0.68 * 100) - 100).toFixed(1)}%`}
+               FinSight AI (ROC-AUC {formatMetricPct(s?.metrics?.roc_auc)}) {s?.metrics?.roc_auc === undefined ? 'awaiting model evidence' : (() => {
+                  const aucDiff = ((s.metrics.roc_auc / 0.68 - 1) * 100);
+                  return aucDiff >= 0 
+                    ? `outperforms standard baseline by +${aucDiff.toFixed(1)}%`
+                    : `differs from baseline by ${aucDiff.toFixed(1)}%`;
+                })()}
             </div>
            <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)' }}>
               FinSight AI · v3.2.0-STABLE

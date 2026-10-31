@@ -1855,7 +1855,16 @@ class AnalyticsEngine:
         reduction_pct = (reduction / max(original_churn, 0.001)) * 100
         
         direction = 'increase' if delta_pct > 0 else 'decrease'
-        display_feat_name = feature if feature else feature_key
+        feature_display_map = {
+            'recency': 'Recency',
+            'frequency': 'Purchase Frequency',
+            'monetary': 'Spending Engagement',
+            'failure_rate': 'Transaction Failure Rate',
+            'tds_rate': 'TDS Rate',
+            'section_count': 'Tax Section Diversity',
+        }
+        clean_name = str(feature).replace('_', ' ').title() if feature else feature_key
+        display_feat_name = feature_display_map.get(feature_key, clean_name)
         if reduction > 0.0001:
             rec = f"A {abs(delta_pct):.0f}% {direction} in {display_feat_name} for '{segment}' could reduce churn by {reduction_pct:.1f}%, protecting ₹{revenue_saved:,.0f} in revenue."
         elif reduction < -0.0001:
@@ -1928,7 +1937,7 @@ class AnalyticsEngine:
         
         weighted_churns = {}
         for seg, group in rfm_df.groupby('segment'):
-            if group['monetary_velocity'].sum() == 0:
+            if 'monetary_velocity' not in group.columns or group['monetary_velocity'].sum() == 0:
                 weighted_churns[seg] = group['churn_probability'].mean()
             else:
                 weighted_churns[seg] = (group['churn_probability'] * group['monetary_velocity']).sum() / group['monetary_velocity'].sum()
@@ -2390,6 +2399,29 @@ class AnalyticsEngine:
 
         return cohorts
 
+    @staticmethod
+    def _format_feature_unit(display_feat, is_tenure=False):
+        """Format feature units into natural English without awkward plurals."""
+        if is_tenure:
+            return "days of tenure"
+        raw = str(display_feat).lower()
+        # Strip common prefixes
+        for prefix in ['number of ', 'total ', 'avg ', 'average ']:
+            if raw.startswith(prefix):
+                raw = raw[len(prefix):]
+        # Strip common suffixes
+        for suffix in [' count', ' frequency', ' rate', ' volume', ' amount']:
+            if raw.endswith(suffix):
+                raw = raw[:-len(suffix)]
+        raw = raw.strip()
+        if raw in ['frequency', 'freq']:
+            return 'transactions'
+        if raw.endswith('s'):
+            return raw
+        if any(raw.endswith(w) for w in ['purchase', 'order', 'transaction', 'txn', 'event', 'session']):
+            return f"{raw}s"
+        return f"{raw} transactions"
+
     # ────────────────────────────────────────────
     #  6. Data-Driven Hypotheses
     # ────────────────────────────────────────────
@@ -2457,7 +2489,6 @@ class AnalyticsEngine:
             display_feat = driver_info.get('feature', 'Engagement')
             
             # ── Enterprise Safety: Exclude Tax/Metadata columns from Strategy ──
-            # We don't want to suggest 'Increasing TDS' or 'Changing PAN' as a strategy.
             if any(x in raw_feat for x in ['pan', 'tan', 'id', 'ts', 'cluster', 'rank', 'score', 'month', 'year']):
                 continue
                 
@@ -2482,24 +2513,30 @@ class AnalyticsEngine:
             # ── H: Inactivity / Recency ──
             if concept == 'recency':
                 val_col = col_match if col_match else 'recency'
-                rec_churn = high_churn[val_col].mean()
-                rec_retain = low_churn[val_col].mean()
+                rec_churn = float(high_churn[val_col].mean())
+                rec_retain = float(low_churn[val_col].mean())
                 
-                # Target: Incremental reduction (e.g., 20% better than current churner avg)
-                # Not a jump to the perfect customer profile.
-                target_rec = int(max(7.0, float(rec_churn) * 0.8)) 
+                # Target: Recency reduction (lower days = faster re-engagement).
+                # Must be strictly less than churner mean.
+                if rec_churn <= 1.0:
+                    target_rec = 1
+                else:
+                    target_rec = max(1, min(int(rec_churn * 0.75), int(rec_churn) - 1))
                 
                 # Model-grounded lift simulation
                 lift = calc_lift(col_match, target_rec, is_reduction=True) if col_match else 5.0
                 
+                clean_feat_name = display_feat.lower()
+                rec_unit_str = "" if 'day' in clean_feat_name else " days"
+
                 if domain == 'tax':
-                    hyp_text = f"Delay in {display_feat.lower()} correlates strongly with attrition. Reducing average turnaround from {int(rec_churn)} days to below {target_rec} days could improve compliance retention by {lift}%."
+                    hyp_text = f"Delay in {clean_feat_name} correlates strongly with attrition. Reducing average turnaround from {int(rec_churn)}{rec_unit_str} to below {target_rec}{rec_unit_str} could improve compliance retention by {lift}%."
                     test_text = f"A/B Test: Automated document collection & VIP reminders triggered at Day {target_rec}."
                 elif domain == 'upi':
-                    hyp_text = f"By reducing {display_feat.lower()} from {int(rec_churn)} days to below {target_rec} days, we can potentially lower churn risk by {lift}%."
+                    hyp_text = f"By reducing {clean_feat_name} from {int(rec_churn)}{rec_unit_str} to below {target_rec}{rec_unit_str}, we can potentially lower churn risk by {lift}%."
                     test_text = f"A/B Test: Cashback nudge triggered at Day {target_rec} of inactivity."
                 else:
-                    hyp_text = f"By reducing the {display_feat.lower()} from {int(rec_churn)} days to below {target_rec} days, we can potentially lower churn risk by {lift}%."
+                    hyp_text = f"By reducing {clean_feat_name} from {int(rec_churn)}{rec_unit_str} to below {target_rec}{rec_unit_str}, we can potentially lower churn risk by {lift}%."
                     test_text = f"A/B Test: Automated nudge triggered at Day {target_rec} vs Control."
 
                 hypotheses.append({
@@ -2507,7 +2544,7 @@ class AnalyticsEngine:
                     'hypothesis': hyp_text,
                     'test': test_text,
                     'driver': display_feat,
-                    'stat': f'Target: {target_rec}d (-20%)',
+                    'stat': f'Target: {target_rec}d (-25%)',
                     'impact': 'Critical',
                     'expected_lift_pct': lift
                 })
@@ -2515,33 +2552,38 @@ class AnalyticsEngine:
             # ── H: Frequency ──
             elif concept == 'frequency':
                 val_col = col_match if col_match else 'frequency'
-                freq_churn = high_churn[val_col].mean()
-                freq_retain = low_churn[val_col].mean()
+                freq_churn = float(high_churn[val_col].mean())
+                freq_retain = float(low_churn[val_col].mean())
                 
-                # Target: Incremental milestone (e.g., +25% or +1-2 transactions)
-                # PRODUCTION FIX: Ensure milestones are meaningful (min 30 days for tenure)
+                # Target: Incremental milestone (min 3 transactions for frequency, min 30 days for tenure)
                 is_tenure = 'tenure' in raw_feat or 'age' in raw_feat
                 target_freq = int(max(freq_churn + 1, freq_churn * 1.25))
-                if is_tenure: target_freq = max(30, target_freq)
+                if is_tenure:
+                    target_freq = max(30, target_freq)
+                else:
+                    target_freq = max(3, target_freq)
                 
                 lift = calc_lift(col_match, target_freq, is_reduction=False) if col_match else 5.0
                 
+                # Clean up unit name naturally
+                feat_unit = self._format_feature_unit(display_feat, is_tenure)
+
                 if domain == 'tax':
-                    hyp_text = f"Entities reaching {target_freq} {display_feat.lower()} exhibit high compliance stability. Streamlining submissions for this bracket could yield a ~{lift}% retention lift."
-                    test_text = f'A/B Test: Priority processing lanes for entities reaching {target_freq} {display_feat.lower()}.'
+                    hyp_text = f"Entities reaching {target_freq} {feat_unit} exhibit high compliance stability. Streamlining submissions for this bracket could yield a ~{lift}% retention lift."
+                    test_text = f'A/B Test: Priority processing lanes for entities reaching {target_freq} {feat_unit}.'
                 elif domain == 'upi':
-                    hyp_text = f"Users reaching {target_freq} {display_feat.lower()} show improved retention rates in our cohort models. Incentivizing this milestone could yield a ~{lift}% retention lift."
-                    test_text = f'A/B Test: "Loyalty Milestone" rewards for users reaching {target_freq} {display_feat.lower()}.'
+                    hyp_text = f"Users reaching a milestone of {target_freq} {feat_unit} show improved retention rates in our cohort models. Incentivizing this milestone could yield a ~{lift}% retention lift."
+                    test_text = f'A/B Test: "Loyalty Milestone" rewards for users reaching {target_freq} {feat_unit}.'
                 else:
-                    hyp_text = f"Users reaching {target_freq} {display_feat.lower()} show improved retention rates. Incentivizing this milestone could yield a ~{lift}% retention lift."
-                    test_text = f'A/B Test: Gamified milestones for users reaching {target_freq} {display_feat.lower()}.'
+                    hyp_text = f"Users reaching a milestone of {target_freq} {feat_unit} show improved retention rates. Incentivizing this milestone could yield a ~{lift}% retention lift."
+                    test_text = f'A/B Test: Gamified milestones for users reaching {target_freq} {feat_unit}.'
 
                 hypotheses.append({
                     'title': f'The {display_feat} Hypothesis',
                     'hypothesis': hyp_text,
                     'test': test_text,
                     'driver': display_feat,
-                    'stat': f'Target: {target_freq} (+25%)',
+                    'stat': f'Target: {target_freq} ({feat_unit})',
                     'impact': 'High',
                     'expected_lift_pct': lift
                 })
@@ -2550,69 +2592,87 @@ class AnalyticsEngine:
             elif concept == 'monetary':
                 if not col_match: col_match = 'monetary'
                 
-                val_churn = high_churn[col_match].mean()
-                val_retain = low_churn[col_match].mean()
+                val_churn = float(high_churn[col_match].mean())
+                val_retain = float(low_churn[col_match].mean())
                 
                 # If the values are nearly identical, this isn't a strong discriminator
-                if abs(val_churn - val_retain) < (val_retain * 0.05):
+                if abs(val_churn - val_retain) < (max(val_retain, 1.0) * 0.05):
                     continue
                     
                 # Format currency for monetary features
                 is_currency = any(x in raw_feat for x in ['monetary', 'velocity', 'amount', 'spend', 'value', 'balance'])
                 
-                # Hard floor safety guard for very low values (like ₹0 due to edge case data points)
-                if is_currency and val_churn < 10.0:
-                    target_val = max(val_churn * 1.20, 50.0)
-                elif val_churn < 1.0:
-                    target_val = val_churn + 1.0
-                else:
-                    target_val = val_churn * 1.20
-                    
-                lift = calc_lift(col_match, target_val, is_reduction=False)
-                
                 fmt_val = f"₹{int(val_churn):,}" if is_currency else f"{val_churn:.1f}"
-                fmt_target = f"₹{int(target_val):,}" if is_currency else f"{target_val:.1f}"
+                fmt_retain = f"₹{int(val_retain):,}" if is_currency else f"{val_retain:.1f}"
 
-                if domain == 'tax':
-                    hyp_text = f"A variance in {display_feat.lower()} exists ({fmt_val} vs {fmt_target}). Offering specialized advisory or premium tax planning for the {fmt_val} bracket could stabilize the relationship by ~{lift}%."
-                    test_text = f"A/B Test: Proactive tax-advisory consultation vs Control."
+                # Enterprise Anomaly Fix: If churners spend MORE than retained users
+                if val_churn > (val_retain * 1.1) and val_churn > 10.0:
+                    lift = calc_lift(col_match, val_churn, is_reduction=False)
+                    if domain == 'tax':
+                        hyp_text = f"High-tier entities ({fmt_val} avg volume vs {fmt_retain} retained) exhibit elevated churn risk. Offering dedicated white-glove compliance support for this bracket could protect ~{lift}% of high-value accounts."
+                        test_text = "A/B Test: Dedicated tax advisor assignment for top-tier accounts."
+                    else:
+                        hyp_text = f"High-value accounts ({fmt_val} avg spend vs {fmt_retain} retained) are at risk of attrition. White-glove VIP support and priority service could protect these accounts and improve retention by ~{lift}%."
+                        test_text = f"A/B Test: VIP account manager & exclusive cashback tier for high-spend users."
+
+                    hypotheses.append({
+                        'title': f'The High-Value {display_feat} Protection Hypothesis',
+                        'hypothesis': hyp_text,
+                        'test': test_text,
+                        'driver': display_feat,
+                        'stat': f'At-Risk Spend: {fmt_val}',
+                        'impact': 'Critical',
+                        'expected_lift_pct': lift
+                    })
                 else:
-                    hyp_text = f"Increasing {display_feat.lower()} from {fmt_val} to {fmt_target} could stabilize high-risk accounts and improve retention by ~{lift}%."
-                    test_text = f"A/B Test: Targeted cross-sell incentives for users in the {fmt_val} bracket."
+                    # Churners spend less -> target incremental growth toward retained mean
+                    if is_currency and val_churn < 10.0:
+                        target_val = max(val_churn * 1.20, 50.0)
+                    elif val_churn < 1.0:
+                        target_val = val_churn + 1.0
+                    else:
+                        target_val = min(max(val_churn * 1.20, val_churn + 10.0), val_retain * 1.1 if val_retain > val_churn else val_churn * 1.25)
+                        
+                    lift = calc_lift(col_match, target_val, is_reduction=False)
+                    fmt_target = f"₹{int(target_val):,}" if is_currency else f"{target_val:.1f}"
 
-                hypotheses.append({
-                    'title': f'The {display_feat} Hypothesis',
-                    'hypothesis': hyp_text,
-                    'test': test_text,
-                    'driver': display_feat,
-                    'stat': f'Target: {fmt_target}',
-                    'impact': 'Medium',
-                    'expected_lift_pct': lift
-                })
+                    if domain == 'tax':
+                        hyp_text = f"A variance in {display_feat.lower()} exists ({fmt_val} vs {fmt_target}). Offering specialized advisory or premium tax planning for the {fmt_val} bracket could stabilize the relationship by ~{lift}%."
+                        test_text = f"A/B Test: Proactive tax-advisory consultation vs Control."
+                    else:
+                        hyp_text = f"Increasing {display_feat.lower()} from {fmt_val} to {fmt_target} could stabilize high-risk accounts and improve retention by ~{lift}%."
+                        test_text = f"A/B Test: Targeted cross-sell incentives for users in the {fmt_val} bracket."
+
+                    hypotheses.append({
+                        'title': f'The {display_feat} Hypothesis',
+                        'hypothesis': hyp_text,
+                        'test': test_text,
+                        'driver': display_feat,
+                        'stat': f'Target: {fmt_target}',
+                        'impact': 'Medium',
+                        'expected_lift_pct': lift
+                    })
             
             # ── H: Enterprise Generic (Age, Credit Score, etc.) ──
             else:
                 try:
                     f_key = driver_info.get('raw_feature', raw_feat)
-                    # Case-insensitive column lookup
                     if col_match:
                         val_churn = high_churn[col_match].mean()
                         val_retain = low_churn[col_match].mean()
                         
-                        target_val = val_retain # Try to push churners towards retained mean
+                        target_val = val_retain
                         
-                        # Use counterfactual if target is higher than churn
                         if val_retain > val_churn:
                             lift = calc_lift(col_match, target_val, is_reduction=False)
                         else:
                             lift = calc_lift(col_match, target_val, is_reduction=True)
                             
-                        # Calculate the 'Efficiency Gap'
                         gap = abs(val_retain - val_churn) / max(abs(val_retain), 0.001)
                         
                         # ── Specialized Strategy Templates ──
                         if 'section_count' in f_key.lower():
-                            title, h_text = "The Section Diversity Strategy", f"Entities with fewer active tax filing sections ({val_churn:.1f} vs {val_retain:.1f}) show a higher risk of churning. Expanding services to include at least {int(val_retain)} sections could lower churn risk by {lift}%."
+                            title, h_text = "The Section Diversity Strategy", f"Entities with fewer active tax filing sections ({val_churn:.1f} vs {val_retain:.1f}) show a higher risk of churning. Expanding services to include at least {max(int(val_retain), 2)} sections could lower churn risk by {lift}%."
                             test = "A/B Test: Proactive cross-selling of additional tax filing sections."
                         elif 'tds_rate' in f_key.lower():
                             title, h_text = "The TDS Optimization Hypothesis", f"Higher average TDS rates ({val_churn:.2f}% vs {val_retain:.2f}%) strongly correlate with higher user churn. Implementing TDS reconciliation tools could improve compliance retention by {lift}%."
@@ -2621,13 +2681,26 @@ class AnalyticsEngine:
                             title, h_text = "The Income Source Diversity Hypothesis", f"Low income source diversity ({val_churn:.1f} vs {val_retain:.1f}) is a leading indicator of churn. Providing tools to manage diversified income streams could increase retention by {lift}%."
                             test = "A/B Test: Specialized business tools for multi-source income earners."
                         elif 'age' in f_key.lower():
-                            title, h_text = "The Demographic Alignment Hypothesis", f"A significant age gap exists ({int(val_retain)} vs {int(val_churn)}). Tailoring product UI and communication for the {int(val_retain)}-year-old cohort could yield a {lift}% retention lift."
-                            test = f"A/B Test: Age-specific UI themes and support channels."
+                            age_diff = abs(int(val_retain) - int(val_churn))
+                            if age_diff < 3:
+                                continue
+                            if val_churn > val_retain:
+                                title, h_text = "The Demographic Alignment Hypothesis", f"The churn-prone cohort is significantly older (avg age {int(val_churn)} vs {int(val_retain)} retained). Tailoring UI simplicity and dedicated phone support for the {int(val_churn)}-year-old cohort could yield a {lift}% retention lift."
+                            else:
+                                title, h_text = "The Demographic Alignment Hypothesis", f"A demographic gap exists (avg age {int(val_churn)} vs {int(val_retain)} retained). Tailoring onboarding and digital communication for the {int(val_churn)}-year-old cohort could yield a {lift}% retention lift."
+                            test = "A/B Test: Cohort-specific UI themes and support channels."
                         elif 'credit' in f_key.lower():
-                            title, h_text = "The Financial Risk Hypothesis", f"Users with {int(val_retain)} credit scores show much higher stability. Offering credit-building tools to the churn-prone bracket ({int(val_churn)}) could improve retention by {lift}%."
-                            test = "A/B Test: Credit-builder micro-product vs Control."
+                            score_diff = abs(int(val_retain) - int(val_churn))
+                            if score_diff < 15:
+                                continue
+                            if val_churn < val_retain:
+                                title, h_text = "The Financial Risk Hypothesis", f"Users with {int(val_retain)} credit scores show higher stability than churn-prone users ({int(val_churn)}). Offering credit-building micro-products to at-risk accounts could improve retention by {lift}%."
+                                test = "A/B Test: Credit-builder micro-product vs Control."
+                            else:
+                                title, h_text = "The High-Credit Protection Strategy", f"At-risk accounts have high credit stability ({int(val_churn)} score vs {int(val_retain)}). Premium financial products and lower interest tier offers could lock in these high-credit users for a {lift}% retention lift."
+                                test = "A/B Test: Exclusive low-rate credit offers vs Control."
                         elif 'salary' in f_key.lower() or 'income' in f_key.lower():
-                            title, h_text = "The Purchasing Power Hypothesis", f"Lower income brackets are showing higher churn sensitivity. Dynamic pricing or monthly installment options could stabilize these accounts and yield a {lift}% lift."
+                            title, h_text = "The Purchasing Power Hypothesis", f"Income tier variance correlates with churn sensitivity ({int(val_churn):,} vs {int(val_retain):,}). Dynamic pricing or installment options could stabilize these accounts and yield a {lift}% lift."
                             test = "A/B Test: Flexible payment plans for at-risk income tiers."
                         else:
                             title, h_text = f"The {display_feat} Strategic Pivot", f"A critical gap in {display_feat} exists between loyal and churned users ({val_retain:.1f} vs {val_churn:.1f}). Targeting this gap could yield a {lift}% retention lift."
@@ -2661,24 +2734,127 @@ class AnalyticsEngine:
 
         return hypotheses[:3]
 
-    # ────────────────────────────────────────────
-    #  7. Lifecycle Stages
-    # ────────────────────────────────────────────
+    def analyze_product_mix(self, df, churn_results):
+        if 'product' not in df.columns:
+            return {'by_segment': {}, 'overall': []}
+            
+        merged = df.merge(churn_results[['user_id', 'churn_probability']], on='user_id', how='left')
+        avg_churn = merged['churn_probability'].mean()
+        
+        by_segment = {}
+        overall = []
+        
+        products = merged['product'].unique()
+        for p in products:
+            p_data = merged[merged['product'] == p]
+            p_count_total = len(p_data)
+            p_churn = p_data['churn_probability'].mean()
+            risk_diff = (p_churn - avg_churn) * 100
+            
+            # Descriptive Insight Generation
+            if risk_diff > 12:
+                insight = f"High churn correlation ({risk_diff:+.1f}% vs avg). At-risk product category."
+                risk_level = "High"
+            elif risk_diff < -12:
+                # Add more professional tone
+                if abs(risk_diff) > 40:
+                    insight = f"Strategic Anchor ({abs(risk_diff):.1f}% lower risk). Critical for long-term retention."
+                else:
+                    insight = f"Healthy Retention Signal ({abs(risk_diff):.1f}% lower risk). Core recurring product."
+                risk_level = "Low"
+            else:
+                insight = "Neutral behavioral footprint."
+                risk_level = "Neutral"
+                
+            overall.append({
+                'product': p,
+                'count': p_count_total,
+                'risk_insight': insight,
+                'risk_level': risk_level,
+                'risk_diff': float(risk_diff)
+            })
+            
+        overall.sort(key=lambda x: (abs(x.get('risk_diff', 0)), x['count']), reverse=True)
+
+        return {
+            'by_segment': by_segment,
+            'overall': overall,
+        }
+
+    def build_cohort_matrix(self, df):
+        """Monthly cohort retention heatmap data."""
+        df = df.copy()
+        if 'timestamp' not in df.columns:
+            return []
+        df['timestamp'] = pd.to_datetime(df['timestamp'], errors='coerce')
+        df = df.dropna(subset=['timestamp'])
+        if df.empty:
+            return []
+        df['order_month'] = df['timestamp'].dt.to_period('M')
+
+        user_first = df.groupby('user_id')['order_month'].min().reset_index()
+        user_first.columns = ['user_id', 'cohort']
+
+        # ── Defensive Merge ──
+        df = df.loc[:, ~df.columns.duplicated()]
+        df = df.merge(user_first, on='user_id', suffixes=('', '_first'))
+
+        activity = df.groupby(['cohort', 'order_month'])['user_id'].nunique().reset_index()
+        activity.columns = ['cohort', 'order_month', 'active']
+
+        cohort_sizes = user_first.groupby('cohort')['user_id'].nunique().reset_index()
+        cohort_sizes.columns = ['cohort', 'size']
+
+        activity = activity.merge(cohort_sizes, on='cohort', suffixes=('', '_size'))
+        activity['period'] = (activity['order_month'] - activity['cohort']).apply(lambda x: x.n)
+        activity['retention'] = activity['active'] / activity['size']
+
+        pivot = activity.pivot(index='cohort', columns='period', values='retention').fillna(0)
+
+        cohorts = []
+        for cohort in pivot.index:
+            sz = int(cohort_sizes[cohort_sizes['cohort'] == cohort]['size'].values[0])
+            vals = [round(float(v) * 100, 1) for v in pivot.loc[cohort].values[:12]]
+            cohorts.append({'cohort': str(cohort), 'size': sz, 'retention': vals})
+
+        return cohorts
+
     def get_lifecycle_stages(self, df):
-        df['timestamp'] = pd.to_datetime(df['timestamp'])
+        df = df.copy()
+        if 'timestamp' not in df.columns:
+            unique_users = df['user_id'].unique()
+            user_agg = pd.DataFrame({'user_id': unique_users})
+            if 'tenure' in df.columns:
+                tenure_map = df.groupby('user_id')['tenure'].first().to_dict()
+                user_agg['tenure'] = user_agg['user_id'].map(tenure_map).fillna(180).astype(float) * 30.0
+            else:
+                user_agg['tenure'] = 180.0
+            user_agg['first_seen'] = pd.Timestamp.now() - pd.to_timedelta(user_agg['tenure'], unit='D')
+            
+            conditions = [
+                (user_agg['tenure'] < 30),
+                (user_agg['tenure'] < 120)
+            ]
+            choices = ['New', 'Active']
+            user_agg['lifecycle'] = np.select(conditions, choices, default='Established')
+            return user_agg[['user_id', 'lifecycle', 'first_seen', 'tenure']]
+
+        df['timestamp'] = pd.to_datetime(df['timestamp'], errors='coerce')
+        df = df.dropna(subset=['timestamp'])
+        if df.empty:
+            return pd.DataFrame(columns=['user_id', 'lifecycle', 'first_seen', 'tenure'])
+
         user_start = df.groupby('user_id')['timestamp'].min().reset_index()
         user_start.columns = ['user_id', 'first_seen']
         current_date = df['timestamp'].max()
         user_start['tenure'] = (current_date - user_start['first_seen']).dt.days
 
-        # ── Optimized Vectorized Lifecycle Detection ──
         user_agg = df.groupby('user_id').agg(
             first_seen=('timestamp', 'min'),
             last_seen=('timestamp', 'max'),
             txn_count=('user_id', 'count')
         )
         
-        # Max gap detection
         df_sorted = df[['user_id', 'timestamp']].sort_values(['user_id', 'timestamp'])
         df_sorted['gap'] = df_sorted.groupby('user_id')['timestamp'].diff().dt.days
         max_gaps = df_sorted.groupby('user_id')['gap'].max().fillna(0)
@@ -2687,9 +2863,7 @@ class AnalyticsEngine:
         user_agg['tenure'] = (current_date - user_agg['first_seen']).dt.days
         user_agg['last_purchase_days'] = (current_date - user_agg['last_seen']).dt.days
         
-        # ── Business-Grade Lifecycle Logic ──
-        # Uses dataset_max_date (not pd.Timestamp.now()) for consistency
-        dataset_max_date = current_date  # already computed from data
+        dataset_max_date = current_date
         thirty_days_ago = dataset_max_date - pd.Timedelta(days=30)
         
         conditions = [
@@ -2826,8 +3000,13 @@ class AnalyticsEngine:
         # 1. Recency Variance (Better if users are spread across time)
         days = 0
         if 'timestamp' in df.columns:
-            days = (df['timestamp'].max() - df['timestamp'].min()).days
-            scores.append(min(100, days / 3.65)) # 1 year = 100
+            try:
+                ts_col = pd.to_datetime(df['timestamp'], errors='coerce').dropna()
+                if len(ts_col) >= 2:
+                    days = (ts_col.max() - ts_col.min()).days
+                    scores.append(min(100, days / 3.65))  # 1 year = 100
+            except Exception:
+                pass
             
         # 2. Missing Values (Penalty)
         null_pct = df.isnull().mean().mean()

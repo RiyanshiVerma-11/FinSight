@@ -384,13 +384,13 @@ export default function WhatIfSandbox({
       // Compute local ROI metrics
       const churnImprov = (resData.original_churn - resData.simulated_churn) * 100;
       const sData = segChurn?.find(s => s.segment === sName);
-      const ltv = Math.round(sData?.est_ltv || 1200);
+      const ltv = Math.round(sData?.est_ltv || (sData?.avg_monetary ? sData.avg_monetary * 3 : 0));
       const backendCost = sData?.intervention_cost || 50;
 
       const activeC = activeCampaign || activePreset;
       const cost = activeC ? activeC.costPerUser * resData.users_affected : backendCost * resData.users_affected;
       const ltvGained = ltv * (churnImprov / 100) * resData.users_affected;
-      const profitable = ltvGained > (cost * 0.85);
+      const profitable = ltvGained >= cost;
 
       try {
         const explainR = await axios.post(`${API_URL}/explain-roi`, {
@@ -440,7 +440,7 @@ export default function WhatIfSandbox({
     : (churnImprovement > 0 ? 'positive' : 'negative');
 
   const segData = segChurn?.find(s => s.segment === segment);
-  const avgLTV = Math.round(segData?.est_ltv || 1200);
+  const avgLTV = Math.round(segData?.est_ltv || (segData?.avg_monetary ? segData.avg_monetary * 3 : 0));
   const backendCostPerUser = segData?.intervention_cost || 50;
 
   const activePresetOrCampaign = activeCampaign || activePreset;
@@ -455,7 +455,7 @@ export default function WhatIfSandbox({
         ? Math.round(result.ltv_saved)
         : Math.round(avgLTV * (churnImprovement / 100) * result.users_affected))
     : 0;
-  const isProfitable = predictedLTVGained > (interventionCost * 0.85);
+  const isProfitable = predictedLTVGained >= interventionCost;
 
   return (
     <div>

@@ -77,7 +77,7 @@ export default function SimulationTab({ s, segChurn, setGlobalSimResult, fetchLl
                         driver = s?.top_drivers?.[i] ?? null; // Fallback to positional
                       }
 
-                      const shapContext = driver
+                      const shapContext = (driver && typeof driver.importance === 'number')
                         ? `Because ${driver.feature} ${driver.direction === 'increases_churn' ? '↑' : '↓'} (${(driver.importance * 100).toFixed(0)}% impact)`
                         : null;
                       return (

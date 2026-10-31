@@ -213,3 +213,122 @@ def test_isolated_domain_column_mapping():
     assert prepared_retail['domain'].iloc[0] == 'retail'
     assert 'description' in prepared_retail.columns
     assert 'user_id' in prepared_retail.columns
+
+
+def test_recency_target_strictly_lower():
+    """Verify target recency is strictly less than current churner recency."""
+    engine = AnalyticsEngine()
+    
+    # Test unit formatter directly
+    assert engine._format_feature_unit("UPI Transaction Count") == "upi transactions"
+    assert engine._format_feature_unit("Frequency") == "transactions"
+    assert engine._format_feature_unit("Number of Purchases") == "purchases"
+    assert engine._format_feature_unit("Tenure", is_tenure=True) == "days of tenure"
+
+    # Create dummy RFM dataframe with low recency
+    rfm_df = pd.DataFrame({
+        'user_id': [f"u{i}" for i in range(20)],
+        'recency': [4.0] * 10 + [2.0] * 10,
+        'frequency': [1.0] * 20,
+        'monetary': [100.0] * 20,
+        'churn_probability': [0.8] * 10 + [0.1] * 10,
+        'segment': ['At Risk'] * 10 + ['Champions'] * 10,
+    })
+    
+    drivers = [{'feature': 'Recency', 'raw_feature': 'recency', 'importance': 0.4}]
+    hypotheses = engine.generate_hypotheses(drivers, rfm_df)
+    
+    assert len(hypotheses) > 0
+    rec_hyp = hypotheses[0]
+    # Check that target recency is strictly less than churner mean (4.0)
+    assert "Reducing" in rec_hyp['hypothesis'] or "reducing" in rec_hyp['hypothesis']
+    assert "below 3 days" in rec_hyp['hypothesis'] or "below 2 days" in rec_hyp['hypothesis'] or "below 1 days" in rec_hyp['hypothesis'] or "below 1" in rec_hyp['hypothesis']
+    assert "below 7 days" not in rec_hyp['hypothesis']
+
+
+def test_monetary_vip_retention_hypothesis():
+    """Verify high-churn users spending MORE than retained users get VIP protection hypothesis."""
+    engine = AnalyticsEngine()
+    
+    # High churn users spend 50,000, low churn spend 10,000
+    rfm_df = pd.DataFrame({
+        'user_id': [f"u{i}" for i in range(20)],
+        'recency': [10.0] * 20,
+        'frequency': [5.0] * 20,
+        'monetary': [50000.0] * 10 + [10000.0] * 10,
+        'churn_probability': [0.85] * 10 + [0.15] * 10,
+        'segment': ['At Risk'] * 10 + ['Champions'] * 10,
+    })
+    
+    drivers = [{'feature': 'Monetary', 'raw_feature': 'monetary', 'importance': 0.5}]
+    hypotheses = engine.generate_hypotheses(drivers, rfm_df)
+    
+    assert len(hypotheses) > 0
+    mon_hyp = hypotheses[0]
+    assert "Protection" in mon_hyp['title'] or "VIP" in mon_hyp['hypothesis']
+    assert "₹50,000" in mon_hyp['hypothesis']
+    assert "₹60,000" not in mon_hyp['hypothesis']
+
+
+def test_get_revenue_at_risk_without_monetary_velocity():
+    """Verify get_revenue_at_risk does not crash when monetary_velocity is missing."""
+    engine = AnalyticsEngine()
+    rfm_df = pd.DataFrame({
+        'user_id': ['u1', 'u2', 'u3'],
+        'churn_probability': [0.8, 0.2, 0.9],
+        'revenue_at_risk': [500.0, 100.0, 900.0],
+        'segment': ['At Risk', 'Champions', 'At Risk']
+    })
+    
+    result = engine.get_revenue_at_risk(rfm_df)
+    assert result['total'] == 1500.0
+    assert result['critical'] == 1400.0
+    assert len(result['by_segment']) == 2
+
+
+def test_llm_fallback_baseline_phrasing():
+    """Verify LLM fallback hypotheses phrasing does not output negative higher percentages."""
+    from services.llm_engine import _fallback_hypotheses
+    
+    segment_stats = [
+        {'segment': 'At Risk', 'count': 100, 'avg_churn': 0.15, 'avg_monetary': 500},
+        {'segment': 'Champions', 'count': 100, 'avg_churn': 0.05, 'avg_monetary': 2000}
+    ]
+    
+    hyps = _fallback_hypotheses(segment_stats, [])
+    assert len(hyps) > 0
+    evidence = hyps[0]['evidence']
+    assert "-40% higher" not in evidence
+    assert "baseline" in evidence or "highest" in evidence
+
+
+def test_lifecycle_and_cohort_without_timestamp():
+    """Verify get_lifecycle_stages and build_cohort_matrix do not crash on datasets without timestamp."""
+    engine = AnalyticsEngine()
+    df_no_ts = pd.DataFrame({
+        'user_id': ['u1', 'u2', 'u3'],
+        'tenure': [10, 50, 150]
+    })
+    
+    lifecycle = engine.get_lifecycle_stages(df_no_ts)
+    assert len(lifecycle) == 3
+    assert 'lifecycle' in lifecycle.columns
+    
+    cohorts = engine.build_cohort_matrix(df_no_ts)
+    assert cohorts == []
+
+
+def test_fallback_interventions_incentive_floor():
+    """Verify zero monetary spend does not yield '₹0 cashback' in interventions."""
+    from services.llm_engine import _fallback_interventions
+    
+    segment_stats = [
+        {'segment': 'At Risk', 'count': 10, 'avg_churn': 0.8, 'avg_monetary': 0}
+    ]
+    
+    interventions = _fallback_interventions(segment_stats, [])
+    assert len(interventions) == 1
+    assert "₹0 cashback" not in interventions[0]['action']
+    assert "₹50 cashback" in interventions[0]['action']
+
+

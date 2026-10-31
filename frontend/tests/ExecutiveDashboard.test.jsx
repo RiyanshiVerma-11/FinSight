@@ -53,10 +53,10 @@ describe('ExecutiveDashboard', () => {
   });
 
   it('renders all 4 KPI cards', () => {
-    expect(screen.getAllByText(/Market Footprint/i)[0]).toBeInTheDocument();
-    expect(screen.getAllByText(/Baseline Churn Risk/i)[0]).toBeInTheDocument();
-    expect(screen.getAllByText(/Revenue Exposure/i)[0]).toBeInTheDocument();
-    expect(screen.getAllByText(/Recovery Capture/i)[0]).toBeInTheDocument();
+    expect(screen.getAllByText(/Total Customers|Market Footprint/i)[0]).toBeInTheDocument();
+    expect(screen.getAllByText(/Customers at Risk of Leaving|Baseline Churn Risk/i)[0]).toBeInTheDocument();
+    expect(screen.getAllByText(/Revenue You Could Lose|Revenue Exposure/i)[0]).toBeInTheDocument();
+    expect(screen.getAllByText(/Revenue You Can Save|Recovery Capture/i)[0]).toBeInTheDocument();
   });
 
   // ── KPI values ────────────────────────────────────────────────────────
@@ -77,7 +77,7 @@ describe('ExecutiveDashboard', () => {
 
   // ── Visualizations ─────────────────────────────────────────────
   it('renders Strategic Playbook section', () => {
-    expect(screen.getAllByText(/Strategic Playbook/i)[0]).toBeInTheDocument();
+    expect(screen.getAllByText(/Your Action Recommendations|Strategic Playbook/i)[0]).toBeInTheDocument();
   });
 
   it('shows segmentation chart header', () => {

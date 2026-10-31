@@ -19,6 +19,16 @@ import ExplainabilityTab from '../dashboard/ExplainabilityTab';
 import SimulationTab from '../dashboard/SimulationTab';
 import UsersTab from '../dashboard/UsersTab';
 import { Section } from '../ui/DashboardComponents';
+import InsightBanner from '../ui/InsightBanner';
+
+const NAV_ITEMS = [
+  { id: 'executive', label: 'Summary Report', icon: Award, desc: 'Key metrics & briefing' },
+  { id: 'overview', label: 'Deep Analysis', icon: LayoutDashboard, desc: 'Charts, cohorts & metrics' },
+  { id: 'experiments', label: 'A/B Tests', icon: FlaskConical, desc: 'Hypothesis & experiments' },
+  { id: 'explainability', label: 'Why Did AI Decide This?', icon: Brain, desc: 'SHAP & model logic' },
+  { id: 'simulation', label: 'Action Playbook', icon: Zap, desc: 'Targeted actions & simulation' },
+  { id: 'users', label: 'Customer List', icon: Users, desc: 'Individual customer risk' }
+];
 
 export default function DashboardLayout({
   data, loading, error, datasets, selectedDataset, onDatasetChange,
@@ -30,6 +40,7 @@ export default function DashboardLayout({
   const [activeTab, setActiveTab] = useState('executive');
   const [globalSimResult, setGlobalSimResult] = useState(null);
   const [showGuide, setShowGuide] = useState(false);
+  const [showInsightBanner, setShowInsightBanner] = useState(true);
 
   const fetchLlmHypotheses = async () => {
     try {
@@ -55,7 +66,7 @@ export default function DashboardLayout({
   };
 
   const exportPDF = async () => {
-    const element = document.querySelector('.app-container');
+    const element = document.querySelector('.main-content-wrapper') || document.querySelector('.sidebar-app-layout');
     if (!element) return;
     try {
       const canvas = await html2canvas(element, { scale: 1.5, useCORS: true, logging: false, scrollY: -window.scrollY });
@@ -84,7 +95,7 @@ export default function DashboardLayout({
 
   if (loading) {
     return (
-      <div className="app-container">
+      <div className="sidebar-app-layout" style={{ justifyContent: 'center', alignItems: 'center' }}>
         <div className="loader-container" style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.5rem' }}>
           <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1.2, ease: "linear" }}>
             <RefreshCw size={60} color="#6366f1" />
@@ -115,126 +126,185 @@ export default function DashboardLayout({
   }
   const churnPct = (currentChurnRisk * 100).toFixed(1);
 
+  const activeNavItem = NAV_ITEMS.find(item => item.id === activeTab) || NAV_ITEMS[0];
+
   return (
-    <div className="app-container">
+    <div className="sidebar-app-layout">
       <ShapModal userId={shapUser} onClose={() => setShapUser(null)} />
       <ModelIntelligenceGuide isOpen={showGuide} onClose={() => setShowGuide(false)} />
 
-      <header className="header">
-        <div className="logo" style={{ cursor: 'pointer' }} onClick={onShowLanding}>
-          <Activity size={28} strokeWidth={2.5} />
-          <span>Fin<span className="logo-gradient">Sight</span></span>
-          <span className="version-badge">v3.0</span>
+      {/* ───────── Sidebar ───────── */}
+      <aside className="sidebar-container">
+        {/* Brand Logo */}
+        <div className="sidebar-brand" style={{ cursor: 'pointer' }} onClick={onShowLanding}>
+          <Activity size={28} strokeWidth={2.5} color="#6366f1" />
+          <div className="brand-text-group">
+            <span className="brand-title">Fin<span className="logo-gradient">Sight</span></span>
+            <span className="version-badge">v3.0</span>
+          </div>
         </div>
-        <div className="controls-row tour-dataset">
-          <button className="btn-outline" onClick={onShowLanding}>
-            <Info size={17} /> About Project
-          </button>
-          <select className="select-dataset" value={selectedDataset} onChange={(e) => onDatasetChange(e.target.value)}>
-            <option value="">Select Local Dataset</option>
-            {datasets?.map(ds => <option key={ds} value={ds}>{ds}</option>)}
-          </select>
-          <label className="btn-primary" style={{ cursor: 'pointer' }}>
-            <Upload size={17} />{uploading ? 'Processing…' : 'Upload'}
-            <input type="file" hidden onChange={onFileUpload} accept=".csv,.xlsx" />
-          </label>
-          <button className="btn-outline" onClick={fetchDemoData}><Database size={17} />Demo Data</button>
-          <button className="btn-outline" style={{ border: '1px solid #6366f1', color: '#6366f1' }} onClick={() => setShowGuide(true)}>
-            <Brain size={17} /> Intelligence Guide
-          </button>
-          {data && (
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
-              <button className="btn-outline" onClick={exportCSV}><Download size={17} /> CSV</button>
-              <button className="btn-primary" onClick={exportPDF} style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', border: 'none', color: 'white' }}>
-                <FileText size={17} /> Export PDF
+
+        {/* Dataset Status Badge */}
+        {data && (
+          <div className="sidebar-dataset-badge" title={selectedDataset || 'Uploaded File'}>
+            <div className="status-dot-pulse" />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {selectedDataset ? selectedDataset : 'Custom File Upload'}
+            </span>
+          </div>
+        )}
+
+        {/* Navigation Section Title */}
+        <div className="sidebar-section-title">Navigation Menu</div>
+
+        {/* Nav Items */}
+        <nav className="sidebar-nav-list">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
+              >
+                <div className={`nav-icon-box ${isActive ? 'active' : ''}`}>
+                  <Icon size={18} />
+                </div>
+                <div className="nav-text-group">
+                  <span className="nav-title">{item.label}</span>
+                  <span className="nav-desc">{item.desc}</span>
+                </div>
               </button>
+            );
+          })}
+        </nav>
+
+        {/* Sidebar Footer Controls */}
+        <div className="sidebar-footer">
+          <button className="sidebar-footer-btn" onClick={() => setShowGuide(true)}>
+            <Brain size={16} color="#6366f1" />
+            <span>Intelligence Guide</span>
+          </button>
+          <button className="sidebar-footer-btn" onClick={onShowLanding}>
+            <Info size={16} color="#64748b" />
+            <span>About Project</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* ───────── Main Content Area ───────── */}
+      <div className="main-content-wrapper">
+        {/* Top Control Header */}
+        <header className="top-control-bar">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <span className="active-tab-title">{activeNavItem.label}</span>
+          </div>
+          <div className="controls-row tour-dataset">
+            <select className="select-dataset" value={selectedDataset} onChange={(e) => onDatasetChange(e.target.value)}>
+              <option value="">Select Local Dataset</option>
+              {datasets?.map(ds => <option key={ds} value={ds}>{ds}</option>)}
+            </select>
+            <label className="btn-primary" style={{ cursor: 'pointer' }}>
+              <Upload size={17} />{uploading ? 'Processing…' : 'Upload'}
+              <input type="file" hidden onChange={onFileUpload} accept=".csv,.xlsx" />
+            </label>
+            <button className="btn-outline" onClick={fetchDemoData}>
+              <Database size={17} /> Demo Data
+            </button>
+            {data && (
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button className="btn-outline" onClick={exportCSV}><Download size={17} /> CSV</button>
+                <button className="btn-primary" onClick={exportPDF} style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', border: 'none', color: 'white' }}>
+                  <FileText size={17} /> Export PDF
+                </button>
+              </div>
+            )}
+          </div>
+        </header>
+
+        {/* Content Body */}
+        <main className="content-body">
+          {error && !data && (
+            <div style={{ margin: '2rem auto', maxWidth: '600px', padding: '2rem', background: 'rgba(244,63,94,0.05)', border: '1px solid #f43f5e', borderRadius: '1rem', textAlign: 'center' }}>
+              <AlertTriangle size={48} color="#f43f5e" style={{ marginBottom: '1rem' }} />
+              <h2 style={{ color: '#f43f5e', marginBottom: '0.5rem' }}>Engine Warmup in Progress</h2>
+              <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>{error}</p>
+              <button className="btn-primary" onClick={fetchDemoData}><RefreshCw size={17} /> Retry Initialization</button>
             </div>
           )}
-        </div>
-      </header>
 
-      {error && !data && (
-        <div style={{ margin: '2rem auto', maxWidth: '600px', padding: '2rem', background: 'rgba(244,63,94,0.05)', border: '1px solid #f43f5e', borderRadius: '1rem', textAlign: 'center' }}>
-          <AlertTriangle size={48} color="#f43f5e" style={{ marginBottom: '1rem' }} />
-          <h2 style={{ color: '#f43f5e', marginBottom: '0.5rem' }}>Engine Warmup in Progress</h2>
-          <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>{error}</p>
-          <button className="btn-primary" onClick={fetchDemoData}><RefreshCw size={17} /> Retry Initialization</button>
-        </div>
-      )}
-
-      {data?.summary?.is_synthetic_demo && (
-        <div style={{ margin: '0 0 1rem 0', padding: '0.85rem 1rem', borderRadius: '0.75rem', border: '1px solid rgba(245,158,11,0.35)', background: 'rgba(245,158,11,0.08)', color: '#92400e', fontSize: '0.82rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <AlertTriangle size={16} />
-          <span>Running on fallback synthetic demo data. Upload/select a real dataset to view production metrics.</span>
-        </div>
-      )}
-
-      {data?.summary?.is_summary_data && (
-        <div style={{ margin: '0 0 1rem 0', padding: '0.85rem 1rem', borderRadius: '0.75rem', border: '1px solid rgba(99,102,241,0.35)', background: 'rgba(99,102,241,0.08)', color: '#4f46e5', fontSize: '0.82rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem', boxShadow: '0 4px 6px -1px rgba(99,102,241,0.05)' }}>
-          <Database size={16} color="#4f46e5" />
-          <span>Summary dataset detected — Inter-Purchase Interval features and transaction expansions are disabled.</span>
-        </div>
-      )}
-
-      {data && (
-        <div className="tabs-container" style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem', overflowX: 'auto' }}>
-          {[
-            { id: 'executive', label: 'Executive View', icon: Award },
-            { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-            { id: 'experiments', label: 'Active Experiments', icon: FlaskConical },
-            { id: 'explainability', label: 'Explainability & Models', icon: Brain },
-            { id: 'simulation', label: 'Simulation & Interventions', icon: Zap },
-            { id: 'users', label: 'Cohorts & Users', icon: Users }
-          ].map(tab => {
-            const Icon = tab.icon;
+          {data && showInsightBanner && (() => {
+            const totalUsersVal = s?.total_users || 0;
+            const revAtRiskVal = (() => { const r = s?.revenue_at_risk; return typeof r === 'object' ? Number(r?.total ?? r?.value ?? 0) : Number(r) || 0; })();
+            const potentialSavedVal = (() => { const r = s?.potential_recovery; return typeof r === 'object' ? Number(r?.value ?? r?.amount ?? 0) : Number(r) || 0; })();
+            const baselineChurn = s?.baseline_churn_rate || s?.avg_churn_risk || 0;
+            const churnPctVal = (baselineChurn * 100).toFixed(1);
             return (
-              <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                className={`tab-btn ${activeTab === tab.id ? 'active' : ''}`}
-                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.75rem 1.25rem', background: activeTab === tab.id ? 'var(--bg-card)' : 'transparent', border: 'none', borderBottom: activeTab === tab.id ? '2px solid var(--primary)' : '2px solid transparent', color: activeTab === tab.id ? 'var(--primary)' : 'var(--text-secondary)', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer', borderRadius: '0.5rem 0.5rem 0 0', transition: 'all 0.2s ease', whiteSpace: 'nowrap' }}>
-                <Icon size={18} /> {tab.label}
-              </button>
-            )
-          })}
-        </div>
-      )}
+              <InsightBanner
+                s={s}
+                totalUsers={totalUsersVal}
+                churnPct={churnPctVal}
+                revAtRisk={revAtRiskVal}
+                potentialSaved={potentialSavedVal}
+                onDismiss={() => setShowInsightBanner(false)}
+              />
+            );
+          })()}
 
-      {activeTab === 'overview' && !data && (
-        <OverviewTab activeTab={activeTab} data={data} s={s} globalSimResult={globalSimResult} exportPDF={exportPDF} setActiveTab={setActiveTab} setShowGuide={setShowGuide} segmentData={segmentData} lifecycleData={lifecycleData} segChurn={segChurn} shapData={shapData} cohorts={cohorts} productMix={productMix} rar={rar} totalUsers={totalUsers} churnPct={churnPct} />
-      )}
+          {data?.summary?.is_synthetic_demo && (
+            <div style={{ margin: '0 0 1rem 0', padding: '0.85rem 1rem', borderRadius: '0.75rem', border: '1px solid rgba(245,158,11,0.35)', background: 'rgba(245,158,11,0.08)', color: '#92400e', fontSize: '0.82rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <AlertTriangle size={16} />
+              <span>Running on fallback synthetic demo data. Upload/select a real dataset to view production metrics.</span>
+            </div>
+          )}
 
-      {data && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="dashboard-grid">
-          {activeTab === 'overview' && (
+          {data?.summary?.is_summary_data && (
+            <div style={{ margin: '0 0 1rem 0', padding: '0.85rem 1rem', borderRadius: '0.75rem', border: '1px solid rgba(99,102,241,0.35)', background: 'rgba(99,102,241,0.08)', color: '#4f46e5', fontSize: '0.82rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem', boxShadow: '0 4px 6px -1px rgba(99,102,241,0.05)' }}>
+              <Database size={16} color="#4f46e5" />
+              <span>Summary dataset detected — Inter-Purchase Interval features and transaction expansions are disabled.</span>
+            </div>
+          )}
+
+          {activeTab === 'overview' && !data && (
             <OverviewTab activeTab={activeTab} data={data} s={s} globalSimResult={globalSimResult} exportPDF={exportPDF} setActiveTab={setActiveTab} setShowGuide={setShowGuide} segmentData={segmentData} lifecycleData={lifecycleData} segChurn={segChurn} shapData={shapData} cohorts={cohorts} productMix={productMix} rar={rar} totalUsers={totalUsers} churnPct={churnPct} />
           )}
 
-          {activeTab === 'executive' && (
-            <div style={{ gridColumn: 'span 12' }}>
-              <ExecutiveDashboard data={data} globalSimResult={globalSimResult} onExportAll={exportPDF} onNavigate={(tab) => setActiveTab(tab || 'explainability')} />
-            </div>
-          )}
+          {data && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="dashboard-grid">
+              {activeTab === 'overview' && (
+                <OverviewTab activeTab={activeTab} data={data} s={s} globalSimResult={globalSimResult} exportPDF={exportPDF} setActiveTab={setActiveTab} setShowGuide={setShowGuide} segmentData={segmentData} lifecycleData={lifecycleData} segChurn={segChurn} shapData={shapData} cohorts={cohorts} productMix={productMix} rar={rar} totalUsers={totalUsers} churnPct={churnPct} />
+              )}
 
-          {activeTab === 'explainability' && (
-            <ExplainabilityTab data={data} s={s} globalSimResult={globalSimResult} exportPDF={exportPDF} setActiveTab={setActiveTab} setShowGuide={setShowGuide} segmentData={segmentData} lifecycleData={lifecycleData} segChurn={segChurn} shapData={shapData} cohorts={cohorts} productMix={productMix} rar={rar} totalUsers={totalUsers} churnPct={churnPct} />
-          )}
+              {activeTab === 'executive' && (
+                <div style={{ gridColumn: 'span 12' }}>
+                  <ExecutiveDashboard data={data} globalSimResult={globalSimResult} onExportAll={exportPDF} onNavigate={(tab) => setActiveTab(tab || 'explainability')} />
+                </div>
+              )}
 
-          {activeTab === 'simulation' && (
-            <SimulationTab s={s} segChurn={segChurn} setGlobalSimResult={setGlobalSimResult} fetchLlmHypotheses={fetchLlmHypotheses} llmLoading={llmLoading} llmHypotheses={llmHypotheses} />
-          )}
+              {activeTab === 'explainability' && (
+                <ExplainabilityTab data={data} s={s} globalSimResult={globalSimResult} exportPDF={exportPDF} setActiveTab={setActiveTab} setShowGuide={setShowGuide} segmentData={segmentData} lifecycleData={lifecycleData} segChurn={segChurn} shapData={shapData} cohorts={cohorts} productMix={productMix} rar={rar} totalUsers={totalUsers} churnPct={churnPct} />
+              )}
 
-          {activeTab === 'users' && (
-            <UsersTab setShapUser={setShapUser} data={data} s={s} globalSimResult={globalSimResult} exportPDF={exportPDF} setActiveTab={setActiveTab} setShowGuide={setShowGuide} segmentData={segmentData} lifecycleData={lifecycleData} segChurn={segChurn} shapData={shapData} cohorts={cohorts} productMix={productMix} rar={rar} totalUsers={totalUsers} churnPct={churnPct} />
-          )}
+              {activeTab === 'simulation' && (
+                <SimulationTab s={s} segChurn={segChurn} setGlobalSimResult={setGlobalSimResult} fetchLlmHypotheses={fetchLlmHypotheses} llmLoading={llmLoading} llmHypotheses={llmHypotheses} />
+              )}
 
-          {activeTab === 'experiments' && (
-            <div style={{ gridColumn: 'span 12' }}>
-              <Section span={12} delay={0} initial={false}>
-                <ActiveExperiments hypotheses={s?.hypotheses} segments={s?.segments} metrics={s?.metrics} />
-              </Section>
-            </div>
+              {activeTab === 'users' && (
+                <UsersTab setShapUser={setShapUser} data={data} s={s} globalSimResult={globalSimResult} exportPDF={exportPDF} setActiveTab={setActiveTab} setShowGuide={setShowGuide} segmentData={segmentData} lifecycleData={lifecycleData} segChurn={segChurn} shapData={shapData} cohorts={cohorts} productMix={productMix} rar={rar} totalUsers={totalUsers} churnPct={churnPct} />
+              )}
+
+              {activeTab === 'experiments' && (
+                <div style={{ gridColumn: 'span 12' }}>
+                  <Section span={12} delay={0} initial={false}>
+                    <ActiveExperiments hypotheses={s?.hypotheses} segments={s?.segments} metrics={s?.metrics} />
+                  </Section>
+                </div>
+              )}
+            </motion.div>
           )}
-        </motion.div>
-      )}
+        </main>
+      </div>
     </div>
   );
 }

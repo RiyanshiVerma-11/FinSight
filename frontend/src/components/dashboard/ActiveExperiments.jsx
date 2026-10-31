@@ -9,21 +9,22 @@ export default function ActiveExperiments({ hypotheses, segments, metrics }) {
   const activeHypotheses = hypotheses || [];
 
   const getDynamicMetrics = (h) => {
-    // Attempt to extract lift from the hypothesis text if not provided directly
+    // Attempt to extract lift from hypothesis text or direct expected_lift_pct
     const liftMatch = h.hypothesis?.match(/([\d.]+)%/);
-    const predictedLift = h.expected_lift_pct || (liftMatch ? liftMatch[1] : (((h.title?.length || 10) % 5) + 1.5).toFixed(1));
+    const predictedLift = h.expected_lift_pct ? String(h.expected_lift_pct) : (liftMatch ? liftMatch[1] : '5.0');
     
-    // Scale test group dynamically based on actual segment size
-    const highRiskUsers = metrics?.total_high_risk_users || 1200;
-    const testGroupSize = Math.max(100, Math.floor(highRiskUsers * 0.25) + ((h.title?.length || 0) * 3));
+    // Scale test group dynamically based on actual risk population
+    const totalUsers = metrics?.user_volume || metrics?.total_users || 500;
+    const highRiskUsers = metrics?.total_high_risk_users || Math.floor(totalUsers * 0.25);
+    const testGroupSize = Math.max(20, Math.floor(highRiskUsers * 0.20));
     
-    // Set duration logically
-    const duration = 14 + (((h.title?.length || 0) % 3) * 7);
+    // Standard A/B testing sprint window (14 days)
+    const duration = 14;
     
-    // Estimate financial impact based on LTV and expected lift over the test cohort
-    const avgLtv = metrics?.avg_ltv || 45000;
+    // Financial impact based on actual LTV and predicted lift over test cohort
+    const avgLtv = metrics?.avg_ltv || (metrics?.total_revenue ? metrics.total_revenue / (metrics.user_volume || 1) : 1200);
     const revImpact = (testGroupSize * (Number(predictedLift) / 100)) * avgLtv;
-    const revLakhs = Math.max(1.5, revImpact / 100000).toFixed(1);
+    const revLakhs = Math.max(0.1, revImpact / 100000).toFixed(1);
     
     return { predictedLift, testGroupSize, duration, revLakhs };
   };

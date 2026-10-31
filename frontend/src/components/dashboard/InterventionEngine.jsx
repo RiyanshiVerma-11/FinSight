@@ -245,12 +245,10 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
                       <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>
                         {(() => {
                           if (!isProfitable) return 'Efficiency: Stabilization Mode';
-                          const auc = metrics?.roc_auc || 0.75;
-                          const rawRatio = estLtv / (cost || 1);
-                          // Grounded Campaign ROI: Based on LTV/Cost ratio and model precision (AUC)
-                          // Accurate models yield higher targeting efficiency (fewer false positives)
-                          const realisticMultiplier = Math.min(8.5, Math.max(1.2, rawRatio * (auc * 0.08))).toFixed(1);
-                          return `Efficiency: ${realisticMultiplier}x ROI`;
+                          const reductionPct = dynIntervention?.expected_churn_reduction || 15;
+                          const expectedReturnPerUser = estLtv * (reductionPct / 100);
+                          const roiRatio = (cost > 0) ? (expectedReturnPerUser / cost).toFixed(1) : '1.0';
+                          return `Efficiency: ${roiRatio}x ROI`;
                         })()}
                       </span>
                     </div>

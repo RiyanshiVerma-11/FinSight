@@ -98,11 +98,27 @@ def _fallback_hypotheses(segment_stats, drivers):
     # Find highest-churn segment
     if segment_stats:
         worst = max(segment_stats, key=lambda s: s.get('avg_churn', 0))
+        total_users = sum(s.get('count', 0) for s in segment_stats)
+        if total_users > 0:
+            global_avg_churn = sum(s.get('avg_churn', 0) * s.get('count', 0) for s in segment_stats) / total_users
+        else:
+            global_avg_churn = 0.25
+
+        worst_churn = worst.get('avg_churn', 0)
+        if global_avg_churn > 0 and worst_churn != global_avg_churn:
+            diff_pct = ((worst_churn / global_avg_churn) - 1.0) * 100.0
+            if diff_pct >= 0:
+                comp_str = f"{diff_pct:.0f}% higher than the average segment baseline ({global_avg_churn*100:.1f}%)"
+            else:
+                comp_str = f"{abs(diff_pct):.0f}% lower than the average segment baseline ({global_avg_churn*100:.1f}%)"
+        else:
+            comp_str = f"the highest rate observed in the dataset"
+
         hypotheses.append({
             "title": f"Targeted Retention for '{worst.get('segment', 'Unknown')}' Segment",
-            "hypothesis": f"The '{worst.get('segment', '')}' segment ({worst.get('count', 0)} users) has the highest churn rate at {worst.get('avg_churn', 0)*100:.1f}%. Their avg spend is ₹{worst.get('avg_monetary', 0):,.0f}.",
+            "hypothesis": f"The '{worst.get('segment', '')}' segment ({worst.get('count', 0)} users) has the highest churn rate at {worst_churn*100:.1f}%. Their avg spend is ₹{worst.get('avg_monetary', 0):,.0f}.",
             "action": f"Launch a personalized retention campaign with ₹150 incentive for this segment within 48 hours of inactivity detection.",
-            "evidence": f"Behavioral Audit: This segment shows a {worst.get('avg_churn', 0)*100:.1f}% churn rate, which is {((worst.get('avg_churn', 0)/0.25 - 1)*100) if 0.25 > 0 else 0:.0f}% higher than the global baseline.",
+            "evidence": f"Behavioral Audit: This segment shows a {worst_churn*100:.1f}% churn rate, which is {comp_str}.",
             "expected_impact": f"Reduce churn by 5-8% for {worst.get('count', 0)} users, protecting ~₹{worst.get('avg_monetary', 0) * worst.get('count', 0) * 0.05:,.0f} in revenue.",
             "driver": worst.get('segment', 'Unknown'),
             "impact": "Critical",
@@ -220,14 +236,14 @@ def _fallback_interventions(segment_stats, drivers):
         count = seg.get('count', 0)
 
         if churn > 0.6:
+            cost = max(50, min(500, int(monetary * 0.1)))
             problem = f"Critical churn at {churn*100:.0f}% driven by {top_driver}"
-            action = f"Emergency ₹{min(500, int(monetary * 0.1))} cashback + priority support"
-            cost = min(500, int(monetary * 0.1))
+            action = f"Emergency ₹{cost} cashback + priority support"
             reduction = 20
         elif churn > 0.3:
+            cost = max(50, min(200, int(monetary * 0.05)))
             problem = f"Elevated risk ({churn*100:.0f}%) with declining {top_driver.lower()}"
-            action = f"Personalized ₹{min(200, int(monetary * 0.05))} incentive + re-engagement sequence"
-            cost = min(200, int(monetary * 0.05))
+            action = f"Personalized ₹{cost} incentive + re-engagement sequence"
             reduction = 12
         else:
             problem = f"Stable ({churn*100:.0f}%) but growth opportunity"
@@ -286,8 +302,9 @@ Provide exactly ONE short paragraph (2 sentences max). Use simple business langu
     return _fallback_roi_explanation(req_data)
 
 def _fallback_roi_explanation(req_data):
+    drop_pct = max(0.0, (req_data['original_churn'] - req_data['simulated_churn']) * 100.0)
     if req_data['is_profitable']:
-        return f"This intervention is profitable. Saving {(req_data['original_churn'] - req_data['simulated_churn'])*100:.1f}% of users in this segment recovers ₹{req_data['ltv_gained']:,.0f} in LTV, which easily covers the campaign cost of ₹{req_data['cost']:,.0f}."
+        return f"This intervention is profitable. Saving {drop_pct:.1f}% of users in this segment recovers ₹{req_data['ltv_gained']:,.0f} in LTV, which easily covers the campaign cost of ₹{req_data['cost']:,.0f}."
     else:
         return f"This intervention is not profitable. The campaign cost of ₹{req_data['cost']:,.0f} is higher than the ₹{req_data['ltv_gained']:,.0f} we expect to save in customer LTV. We should reduce costs or target higher-value users."
 
