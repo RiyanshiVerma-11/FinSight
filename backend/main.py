@@ -86,7 +86,7 @@ app.add_middleware(
         "http://localhost:5173",
         "https://finsight-portal.onrender.com"
     ],
-    allow_origin_regex=r"https://.*\.onrender\.com$|http://localhost:\d+",
+    allow_origin_regex=r"https://.*\.(onrender\.com|vercel\.app)$|http://localhost:\d+",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

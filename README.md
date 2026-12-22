@@ -3,8 +3,8 @@
 ### Enterprise Churn Intelligence for Fintech Partners
 
 <div align="left">
-  <a href="https://finsight-frontend-r0a8.onrender.com/" target="_blank">
-    <img src="https://img.shields.io/badge/Live%20Demo-Active-emerald?style=for-the-badge&logo=render&logoColor=white" alt="Live Demo">
+  <a href="https://fin-sight-nu-rose.vercel.app/" target="_blank">
+    <img src="https://img.shields.io/badge/Live%20Demo-Vercel-emerald?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo">
   </a>
   <a href="https://finsight-backend-r0a8.onrender.com/docs" target="_blank">
     <img src="https://img.shields.io/badge/API%20Docs-Swagger-blue?style=for-the-badge&logo=swagger&logoColor=white" alt="API Docs">
