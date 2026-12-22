@@ -18,6 +18,7 @@ import OverviewTab from '../dashboard/OverviewTab';
 import ExplainabilityTab from '../dashboard/ExplainabilityTab';
 import SimulationTab from '../dashboard/SimulationTab';
 import UsersTab from '../dashboard/UsersTab';
+import { loadCampaignQueue } from '../dashboard/CampaignDrawer';
 import { Section } from '../ui/DashboardComponents';
 import InsightBanner from '../ui/InsightBanner';
 
@@ -41,6 +42,8 @@ export default function DashboardLayout({
   const [globalSimResult, setGlobalSimResult] = useState(null);
   const [showGuide, setShowGuide] = useState(false);
   const [showInsightBanner, setShowInsightBanner] = useState(false);
+  const [segmentFilter, setSegmentFilter] = useState(null);
+  const [campaignQueueCount, setCampaignQueueCount] = useState(() => loadCampaignQueue().length);
 
   const fetchLlmHypotheses = async () => {
     try {
@@ -189,6 +192,11 @@ export default function DashboardLayout({
 
         {/* Sidebar Footer Controls */}
         <div className="sidebar-footer">
+          {campaignQueueCount > 0 && (
+            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#059669', background: 'rgba(5,150,105,0.09)', border: '1px solid rgba(5,150,105,0.2)', borderRadius: '8px', padding: '0.4rem 0.65rem', textAlign: 'center' }}>
+              Saved Campaigns: {campaignQueueCount}
+            </div>
+          )}
           <button className="sidebar-footer-btn" onClick={() => setShowGuide(true)}>
             <Brain size={16} color="#6366f1" />
             <span>Intelligence Guide</span>
@@ -312,7 +320,17 @@ export default function DashboardLayout({
 
               {activeTab === 'executive' && (
                 <div style={{ gridColumn: 'span 12' }}>
-                  <ExecutiveDashboard data={data} globalSimResult={globalSimResult} onExportAll={exportPDF} onNavigate={(tab) => setActiveTab(tab || 'explainability')} />
+                  <ExecutiveDashboard
+                    data={data}
+                    globalSimResult={globalSimResult}
+                    onExportAll={exportPDF}
+                    onNavigate={(tab, seg) => {
+                      if (seg) setSegmentFilter(seg);
+                      setActiveTab(tab || 'explainability');
+                    }}
+                    onInspectUser={(uid) => setShapUser(uid)}
+                    onQueueChange={setCampaignQueueCount}
+                  />
                 </div>
               )}
 
@@ -325,7 +343,26 @@ export default function DashboardLayout({
               )}
 
               {activeTab === 'users' && (
-                <UsersTab setShapUser={setShapUser} data={data} s={s} globalSimResult={globalSimResult} exportPDF={exportPDF} setActiveTab={setActiveTab} setShowGuide={setShowGuide} segmentData={segmentData} lifecycleData={lifecycleData} segChurn={segChurn} shapData={shapData} cohorts={cohorts} productMix={productMix} rar={rar} totalUsers={totalUsers} churnPct={churnPct} />
+                <UsersTab
+                  setShapUser={setShapUser}
+                  data={data}
+                  s={s}
+                  globalSimResult={globalSimResult}
+                  exportPDF={exportPDF}
+                  setActiveTab={setActiveTab}
+                  setShowGuide={setShowGuide}
+                  segmentData={segmentData}
+                  lifecycleData={lifecycleData}
+                  segChurn={segChurn}
+                  shapData={shapData}
+                  cohorts={cohorts}
+                  productMix={productMix}
+                  rar={rar}
+                  totalUsers={totalUsers}
+                  churnPct={churnPct}
+                  segmentFilter={segmentFilter}
+                  onClearSegmentFilter={() => setSegmentFilter(null)}
+                />
               )}
 
               {activeTab === 'experiments' && (

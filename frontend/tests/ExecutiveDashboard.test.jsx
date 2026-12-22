@@ -31,8 +31,11 @@ const MOCK_DATA = {
   },
   users: Array.from({ length: 50 }, (_, i) => ({
     user_id: `U${i + 1}`,
+    segment: i % 3 === 0 ? 'At Risk' : i % 3 === 1 ? 'Loyal' : 'Champions',
     churn_probability: i < 10 ? 0.75 : 0.35,
     monetary: 1000 + i * 100,
+    revenue_at_risk: (i < 10 ? 0.75 : 0.35) * (1000 + i * 100),
+    intervention_cost: 120,
     predicted_ltv: 1200 + i * 120,
   })),
 };
@@ -40,11 +43,20 @@ const MOCK_DATA = {
 describe('ExecutiveDashboard', () => {
   const onExportAll = vi.fn();
   const onNavigate = vi.fn();
+  const onInspectUser = vi.fn();
 
   beforeEach(() => {
     onExportAll.mockClear();
     onNavigate.mockClear();
-    render(<ExecutiveDashboard data={MOCK_DATA} onExportAll={onExportAll} onNavigate={onNavigate} />);
+    onInspectUser.mockClear();
+    render(
+      <ExecutiveDashboard
+        data={MOCK_DATA}
+        onExportAll={onExportAll}
+        onNavigate={onNavigate}
+        onInspectUser={onInspectUser}
+      />
+    );
   });
 
   // ── Rendering ─────────────────────────────────────────────────────────
@@ -92,5 +104,20 @@ describe('ExecutiveDashboard', () => {
   it('renders segment names in churn section', () => {
     // "At Risk" appears multiple times, use getAll
     expect(screen.getAllByText('At Risk')[0]).toBeInTheDocument();
+  });
+
+  // ── P1/P2 interactive features ────────────────────────────────────────
+  it('renders Priority Accounts table and triggers user inspection', () => {
+    expect(screen.getByText(/Priority Accounts to Save Today/i)).toBeInTheDocument();
+    const inspectBtn = screen.getAllByRole('button', { name: /Inspect AI/i })[0];
+    fireEvent.click(inspectBtn);
+    expect(onInspectUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens Campaign Drawer without using window.alert', () => {
+    const nudgeBtn = screen.getAllByRole('button', { name: /Draft Nudge/i })[0];
+    fireEvent.click(nudgeBtn);
+    expect(screen.getByRole('complementary', { name: /Campaign Drawer/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Save to Campaign Queue/i })).toBeInTheDocument();
   });
 });

@@ -56,7 +56,7 @@ class AnalyticsEngine:
         'rrn', 'txn_id', 'txn_id_raw', 'rrn_raw', 'pan', 'deductor_tan',
         'tan', 'payer_vpa', 'payee_vpa', 'payer_vpa_raw', 'payee_vpa_raw',
         # Derived scores that leak the target
-        'rfm_raw',
+        'rfm_raw', 'r_score', 'f_score', 'm_score',
         'first_seen', 'last_seen', 'last_purchase',
         # Non-feature metadata
         '_is_summary', 'domain',
@@ -1507,10 +1507,11 @@ class AnalyticsEngine:
             return pd.DataFrame(), pd.Series(), []
 
         # ── DYNAMIC FEATURE INJECTION ──
-        exclude_cols = {'user_id', 'timestamp', 'amount', 'target_churn', 'churned',
-                        'domain', '_is_summary', 'description', 'status', 'customer_id'}
+        exclude_cols = set(self.LEAKAGE_COLUMNS) | {
+            'timestamp', 'amount', 'churned', 'description', 'status'
+        }
         custom_numeric_cols = [c for c in past_df.select_dtypes(include=[np.number]).columns 
-                              if c not in exclude_cols]
+                              if c not in exclude_cols and not c.endswith('_raw') and not c.endswith('_extra')]
         
         # Calculate base RFM features using calculate_rfm (symmetrical!)
         train_rfm, _ = self.calculate_rfm(past_df)
@@ -1545,9 +1546,14 @@ class AnalyticsEngine:
 
         logger.info(f"📊 Live Engine Calibrated: {len(train_rfm)} users, {len(train_rfm.columns)-1} features, {churn_rate*100:.1f}% churn rate")
         
-        # Final Feature Selection (exclude target and non-numeric metadata)
+        # Final Feature Selection (exclude target, leakage IDs, and non-numeric metadata)
         y = train_rfm['churned']
-        X = train_rfm.drop(columns=['churned']).select_dtypes(include=[np.number]).fillna(0)
+        leak_cols = self.LEAKAGE_COLUMNS
+        feature_cols = [
+            c for c in train_rfm.drop(columns=['churned']).select_dtypes(include=[np.number]).columns
+            if c not in leak_cols and not c.endswith('_raw') and not c.endswith('_extra')
+        ]
+        X = train_rfm[feature_cols].fillna(0)
         return X, y, [c.replace('_', ' ').title() for c in X.columns]
 
     def _fallback_churn_results(self, rfm_df, feature_cols):
@@ -2188,11 +2194,18 @@ class AnalyticsEngine:
         stats_df['avg_churn'] = stats_df['avg_churn'].round(4)
         stats_df['is_profitable'] = stats_df['est_ltv'] > (stats_df['avg_monetary'] + stats_df['intervention_cost'])
         
-        # Add risk-status categorization
+        # Add baseline-relative & revenue-exposure-aware risk-status categorization
+        baseline_risk = max(float(rfm_df['churn_probability'].mean()) if 'churn_probability' in rfm_df.columns else 0.0, 0.01)
+        total_rar = float(stats_df['total_revenue_at_risk'].sum()) if 'total_revenue_at_risk' in stats_df.columns else 0.0
+        total_rar = max(total_rar, 1.0)
+
         def seg_status(row):
-            risk = row['avg_churn']
-            if risk >= 0.4: return 'CRITICAL'
-            elif risk >= 0.2: return 'WARNING'
+            risk = float(row.get('avg_churn', 0.0))
+            rev_share = float(row.get('total_revenue_at_risk', 0.0)) / total_rar
+            if risk >= max(baseline_risk * 1.8, 0.15) or (risk >= baseline_risk * 1.4 and rev_share >= 0.20):
+                return 'CRITICAL'
+            elif risk >= baseline_risk * 1.1 or rev_share >= 0.25:
+                return 'WARNING'
             return 'STABLE'
         stats_df['status'] = stats_df.apply(seg_status, axis=1)
         

@@ -8,67 +8,9 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import FormulaTooltip from '../ui/FormulaTooltip';
+import { PERSONA_DEFINITIONS } from '../../utils/constants';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-
-const PERSONA_DEFINITIONS = {
-  'Champions': {
-    label: 'The Loyal Giant',
-    description: 'Power users with the highest frequency and spend.',
-    upi: 'Frequent daily transactions with high wallet share. High value users who use UPI for everything.',
-    tax: 'High-income individuals with complex, multi-section filings. Sensitive to service quality.',
-    retail: 'Big spenders who shop weekly and have the highest average order value.',
-    banking: 'High-net-worth individuals with multiple active bank products (Savings, Credit, Loan).'
-  },
-  'Loyalists': {
-    label: 'The Steady Pillar',
-    description: 'Consistent, regular users who are the backbone of your revenue.',
-    upi: 'Regular users who use UPI for routine daily/weekly payments. Reliable and predictable.',
-    tax: 'Consistent salaried filers who return every season. Low maintenance and high retention.',
-    retail: 'Repeat customers with a steady purchase cadence.',
-    banking: 'Long-tenure customers with steady salary deposits and consistent card usage.'
-  },
-  'Promising': {
-    label: 'The Rising Star',
-    description: 'New or growing users showing strong signals of becoming loyalists.',
-    upi: 'Newer users who are rapidly increasing their transaction count.',
-    tax: 'Recent users who have just started exploring premium filing services.',
-    retail: 'Recent first-time buyers who returned for a second purchase within a short window.',
-    banking: 'New account holders with rapidly increasing balances or recently added secondary products.'
-  },
-  'At Risk': {
-    label: 'The Fading Star',
-    description: 'Previously loyal users whose activity has recently dropped. High churn risk.',
-    upi: 'Users who used to be active but haven\'t made a transaction in 7-14 days. High switching risk.',
-    tax: 'Previous filers who haven\'t logged in as the deadline approaches. Risk of revenue loss.',
-    retail: 'Frequent shoppers who haven\'t placed an order in over 30 days. Exploring competitors.',
-    banking: 'Customers with balance depletion or recent cancellation of credit cards/SIPs.'
-  },
-  'Hibernating': {
-    label: 'The Lost Soul',
-    description: 'Inactive users with very low activity. Requires major re-engagement.',
-    upi: 'Dormant users who have nearly abandoned the wallet. Needs a major incentive to return.',
-    tax: 'Historical users who haven\'t filed through the platform in the last 2 cycles.',
-    retail: 'One-time shoppers from over 6 months ago.',
-    banking: 'Minimum balance accounts with no transactions for 90+ days.'
-  },
-  'Needs Attention': {
-    label: 'The Drifting User',
-    description: 'Users with irregular usage patterns and inconsistent engagement.',
-    upi: 'Occasional users with high transaction failure rates or low balance issues.',
-    tax: 'Users who started their tax filing but stopped halfway. Facing UX friction.',
-    retail: 'Users who browse frequently and add to cart but rarely complete checkout.',
-    banking: 'Customers with declining credit scores or showing erratic spending patterns.'
-  },
-  'New': {
-    label: 'The Fresh Face',
-    description: 'Recently acquired users exploring the platform.',
-    upi: 'Newly registered users making their first few UPI transactions.',
-    tax: 'First-time filers who recently signed up. High need for guidance.',
-    retail: 'Recent first-time buyers. Needs a strong second-purchase incentive.',
-    banking: 'New account holders acquired within the last 30 days.'
-  }
-};
 
 const FEATURE_LABEL_MAP = {
   'frequency': 'Purchase / Transaction Frequency',

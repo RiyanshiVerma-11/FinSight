@@ -21,7 +21,7 @@ import ActiveExperiments from './ActiveExperiments';
 import CohortMatrix from './CohortMatrix';
 import WhatIfSandbox from './WhatIfSandbox';
 
-export default function UsersTab({ setShapUser, data, s, globalSimResult, exportPDF, setActiveTab, setShowGuide, segmentData, lifecycleData, segChurn, shapData, cohorts, productMix, rar, totalUsers, churnPct }) {
+export default function UsersTab({ setShapUser, data, s, globalSimResult, exportPDF, setActiveTab, setShowGuide, segmentData, lifecycleData, segChurn, shapData, cohorts, productMix, rar, totalUsers, churnPct, segmentFilter, onClearSegmentFilter }) {
   const thresholds = getRiskThresholds(s);
   const riskThreshold = thresholds.high;
   const criticalThreshold = thresholds.critical;
@@ -54,10 +54,30 @@ export default function UsersTab({ setShapUser, data, s, globalSimResult, export
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem', padding: '0.6rem 1rem', background: 'linear-gradient(135deg,rgba(244,63,94,0.06),rgba(245,158,11,0.06))', borderRadius: '0.75rem', border: '1px solid rgba(244,63,94,0.12)' }}>
-                    <Award size={16} style={{ color: '#f43f5e' }} />
-                    <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#f43f5e' }}>Top 50 Users to Save TODAY</span>
-                    <span style={{ fontSize: '0.75rem', color: '#64748b', marginLeft: '0.25rem' }}>— ranked by Priority Score (churn × revenue × engagement sensitivity)</span>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem', padding: '0.6rem 1rem', background: 'linear-gradient(135deg,rgba(244,63,94,0.06),rgba(245,158,11,0.06))', borderRadius: '0.75rem', border: '1px solid rgba(244,63,94,0.12)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <Award size={16} style={{ color: '#f43f5e' }} />
+                      <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#f43f5e' }}>Top 50 Users to Save TODAY</span>
+                      <span style={{ fontSize: '0.75rem', color: '#64748b' }}>— ranked by Priority Score (churn × revenue × engagement)</span>
+                    </div>
+                    {segmentFilter && (
+                      <button
+                        type="button"
+                        onClick={onClearSegmentFilter}
+                        style={{
+                          fontSize: '0.74rem',
+                          fontWeight: 700,
+                          color: '#4338ca',
+                          background: 'rgba(79,70,229,0.1)',
+                          border: '1px solid rgba(79,70,229,0.25)',
+                          padding: '0.25rem 0.65rem',
+                          borderRadius: '999px',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        Segment: {segmentToPersona(segmentFilter)} ×
+                      </button>
+                    )}
                   </div>
                   <div style={{ overflowX: 'auto' }}>
                     <table className="data-table">
@@ -75,7 +95,8 @@ export default function UsersTab({ setShapUser, data, s, globalSimResult, export
                       </thead>
                       <tbody>
                         {(() => {
-                          const allUsers = data?.users || [];
+                          const rawUsers = data?.users || [];
+                          const allUsers = segmentFilter ? rawUsers.filter(u => u.segment === segmentFilter) : rawUsers;
                           const maxLtv = Math.max(...allUsers.map(u => u.predicted_ltv || u.monetary || 0), 1);
                           const maxPriority = Math.max(...allUsers.map(u => {
                             const ltv = u.predicted_ltv || u.monetary || 0;
@@ -118,10 +139,10 @@ export default function UsersTab({ setShapUser, data, s, globalSimResult, export
                                 </td>
                                 <td>
                                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                                    <span className="badge" style={{ background: `${COLORS[i % COLORS.length]}12`, color: COLORS[i % COLORS.length], border: `1px solid ${COLORS[i % COLORS.length]}25`, padding: '0.3rem 0.75rem', fontSize: '0.8rem', fontWeight: 800 }}>
-                                      {u.segment || 'Unknown'}
+                                    <span className="badge" style={{ background: `${COLORS[i % COLORS.length]}12`, color: COLORS[i % COLORS.length], border: `1px solid ${COLORS[i % COLORS.length]}25`, padding: '0.3rem 0.75rem', fontSize: '0.78rem', fontWeight: 800 }}>
+                                      {getPersona(u) || 'Unknown'}
                                     </span>
-                                    <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textAlign: 'center', fontWeight: 600, textTransform: 'uppercase' }}>Persona: {getPersona(u)}</span>
+                                    <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textAlign: 'center', fontWeight: 600 }}>{u.segment || ''}</span>
                                   </div>
                                 </td>
                                 <td>

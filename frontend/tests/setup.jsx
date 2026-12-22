@@ -43,7 +43,7 @@ vi.mock('framer-motion', () => {
     <Tag {...filterProps(props)} ref={ref}>{children}</Tag>
   ));
 
-  const tags = ['div', 'span', 'h1', 'h2', 'h3', 'p', 'tr', 'button', 'a', 'section', 'article', 'ul', 'li'];
+  const tags = ['div', 'span', 'h1', 'h2', 'h3', 'p', 'tr', 'button', 'a', 'section', 'article', 'aside', 'ul', 'li'];
   const motion = {};
   tags.forEach(tag => {
     motion[tag] = createMotionComponent(tag);

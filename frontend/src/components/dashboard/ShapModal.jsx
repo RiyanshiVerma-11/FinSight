@@ -2,8 +2,12 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { X, AlertTriangle, TrendingUp, TrendingDown, DollarSign, Brain } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { formatFeatureName, segmentToPersona } from '../../utils/formatters';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+let API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+if (API_URL && !API_URL.startsWith('http')) {
+  API_URL = `https://${API_URL}`;
+}
 
 export default function ShapModal({ userId, onClose }) {
   const [data, setData] = useState(null);
@@ -56,7 +60,7 @@ export default function ShapModal({ userId, onClose }) {
                 </div>
                 <div className="shap-stat">
                   <span className="badge" style={{ background: 'rgba(99,102,241,0.1)', color: '#6366f1', border: '1px solid rgba(99,102,241,0.2)' }}>
-                    {data.segment}
+                    {segmentToPersona(data.segment)}
                   </span>
                 </div>
               </div>
@@ -74,7 +78,7 @@ export default function ShapModal({ userId, onClose }) {
                 {data.top_drivers?.map((d, i) => (
                   <div key={i} className="shap-driver-card">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                      <span style={{ fontWeight: 700, color: '#1e293b' }}>{d.feature}</span>
+                      <span style={{ fontWeight: 700, color: '#1e293b' }}>{formatFeatureName(d.feature)}</span>
                       {d.direction === 'increases_churn' 
                         ? <TrendingUp size={16} style={{ color: '#f43f5e' }} />
                         : <TrendingDown size={16} style={{ color: '#10b981' }} />

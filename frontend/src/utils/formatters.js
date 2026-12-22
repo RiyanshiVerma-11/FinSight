@@ -1,3 +1,5 @@
+import { PERSONA_DEFINITIONS, SEGMENT_COLORS, FEATURE_LABELS } from './constants';
+
 export const formatCurrency = (val) => {
   try {
     if (val === undefined || val === null) return '₹0';
@@ -24,16 +26,9 @@ export const formatMetricPct = (val) => {
 };
 
 export const getRiskThresholds = (s) => {
-  // The model's optimal_threshold is calibrated on the test split and can be very low
-  // (e.g. 0.03) when overall churn rates are low, which causes ALL users to appear as
-  // "High Risk". We instead anchor to the population's baseline (mean) churn rate so
-  // thresholds are meaningful relative to the actual user distribution.
   const rawThreshold = s?.metrics?.optimal_threshold ?? 0.5;
   const baseline = s?.baseline_churn_rate ?? s?.avg_churn_risk ?? rawThreshold;
 
-  // "High Risk" = users materially above the population average (1.5× baseline).
-  // "Critical"  = users at double the population average (2× baseline).
-  // If baseline itself is high (>0.35), fall back to raw threshold logic.
   let high, critical;
   if (baseline > 0 && baseline <= 0.35) {
     high = Math.min(baseline * 1.5, 0.9);
@@ -47,16 +42,38 @@ export const getRiskThresholds = (s) => {
 };
 
 export const segmentToPersona = (seg) => {
-  const personas = {
-    'Champions': 'The Loyal Giant',
-    'Loyalists': 'The Steady Pillar',
-    'Promising': 'The Rising Star',
-    'At Risk': 'The Fading Star',
-    'Hibernating': 'The Lost Soul',
-    'Needs Attention': 'The Drifting User',
-    'New': 'Onboarding'
+  return PERSONA_DEFINITIONS[seg]?.label || seg;
+};
+
+export const getSegmentDisplay = (segKey, segStats = null, baseline = 0) => {
+  const def = PERSONA_DEFINITIONS[segKey] || {};
+  const avgChurn = segStats?.avg_churn;
+  const lowMlRiskMismatch =
+    (segKey === 'At Risk' || segKey === 'About to Sleep') &&
+    typeof avgChurn === 'number' &&
+    baseline > 0 &&
+    avgChurn < baseline * 0.5;
+
+  return {
+    key: segKey,
+    label: def.label || segKey || 'Unknown',
+    tagline: lowMlRiskMismatch
+      ? 'RFM flag only · current ML churn risk is low'
+      : def.tagline || def.description || 'Behavioral customer segment',
+    color: def.color || SEGMENT_COLORS[segKey] || '#4f46e5',
+    riskNote: lowMlRiskMismatch ? 'Low ML Risk' : null,
   };
-  return personas[seg] || seg;
+};
+
+export const formatFeatureName = (raw) => {
+  if (!raw) return 'Behavioral Signal';
+  const key = String(raw).trim().toLowerCase();
+  if (FEATURE_LABELS[key]) return FEATURE_LABELS[key];
+  const snakeKey = key.replace(/\s+/g, '_');
+  if (FEATURE_LABELS[snakeKey]) return FEATURE_LABELS[snakeKey];
+  return String(raw)
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
 };
 
 export const getPersona = (u) => {
@@ -76,8 +93,9 @@ export const retentionColor = (val) => {
 export const getROIStatus = (u) => {
   if (!u) return { status: 'N/A', cost: 0, color: '#94a3b8', bg: 'transparent' };
 
-  // Real ROI logic: Use centralized backend LTV and Cost
-  const isProfitable = u.is_profitable !== undefined ? u.is_profitable : (u.predicted_ltv > (u.monetary + (u.intervention_cost || 15)));
+  const isProfitable = u.is_profitable !== undefined
+    ? u.is_profitable
+    : (u.predicted_ltv > (u.monetary + (u.intervention_cost || 15)));
   const cost = u.intervention_cost || 15;
 
   if (isProfitable) {
