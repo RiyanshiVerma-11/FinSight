@@ -9,7 +9,7 @@ import {
   Briefcase, Activity, Lightbulb, Brain, Info, ShieldCheck,
   Filter, Send, Sparkles, ArrowRight
 } from 'lucide-react';
-import { COLORS, CHART_COLORS } from '../../utils/constants';
+import { COLORS, CHART_COLORS, PERSONA_DEFINITIONS } from '../../utils/constants';
 import {
   formatCurrency, formatMetricPct, getSegmentDisplay,
   formatFeatureName, getRiskThresholds
@@ -212,34 +212,117 @@ export default function ExecutiveDashboard({
       >
         <ExecutiveHeader totalUsers={totalUsers} s={s} onExportAll={onExportAll} />
 
-        {/* Active Cross-Filter Banner */}
-        {selectedSegment && selectedSegObj && (
-          <div style={{ margin: '0.85rem 1.5rem 0', padding: '0.55rem 0.9rem', borderRadius: '10px', background: 'rgba(79,70,229,0.07)', border: '1px solid rgba(79,70,229,0.22)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', fontWeight: 700, color: '#3730a3' }}>
-              <Filter size={14} />
-              <span>Filtered by: {selectedSegObj.displayLabel}</span>
-              <span style={{ color: '#64748b', fontWeight: 500 }}>({selectedSegObj.tagline})</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              {onNavigate && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('users', selectedSegment)}
-                  style={{ fontSize: '0.72rem', fontWeight: 700, color: '#4f46e5', background: '#ffffff', border: '1px solid rgba(79,70,229,0.25)', borderRadius: '7px', padding: '0.28rem 0.65rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
-                >
-                  Open in Customer List <ArrowRight size={12} />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setSelectedSegment(null)}
-                style={{ fontSize: '0.72rem', fontWeight: 700, color: '#475569', background: '#e2e8f0', border: 'none', borderRadius: '7px', padding: '0.28rem 0.65rem', cursor: 'pointer' }}
+        {/* Expandable Segment Detail Panel (shows on clicking Top / Regular / Growing / Slowing / Fading / Inactive) */}
+        <AnimatePresence>
+          {selectedSegment && selectedSegObj && (() => {
+            const def = PERSONA_DEFINITIONS[selectedSegment] || {};
+            const whoText = def[domain] || def.description || selectedSegObj.tagline;
+            const actionText = def.whatToDo || 'Run targeted retention outreach for flagged accounts.';
+            const badge = statusBadgeStyle(selectedSegObj.status);
+            const segDrivers = (selectedSegObj.top_drivers || []).slice(0, 3);
+            return (
+              <motion.div
+                key={selectedSegment}
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.16 }}
+                role="region"
+                aria-label={`${selectedSegObj.displayLabel} segment details`}
+                style={{
+                  margin: '0.9rem 1.5rem 0',
+                  padding: '0.95rem 1.15rem',
+                  borderRadius: '12px',
+                  background: '#f8fafc',
+                  border: `1.5px solid ${selectedSegObj.color}55`,
+                  borderLeft: `5px solid ${selectedSegObj.color}`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.7rem'
+                }}
               >
-                Clear ×
-              </button>
-            </div>
-          </div>
-        )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.6rem' }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem' }}>
+                      <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>{selectedSegObj.displayLabel}</span>
+                      <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600 }}>({selectedSegObj.segment})</span>
+                      <span style={{ fontSize: '0.66rem', fontWeight: 700, padding: '0.13rem 0.48rem', borderRadius: '999px', background: badge.bg, color: badge.color, border: `1px solid ${badge.border}` }}>
+                        {selectedSegObj.riskNote || selectedSegObj.status || 'OK'}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: '#334155', marginTop: '0.25rem', lineHeight: 1.45 }}>
+                      <strong style={{ color: '#0f172a' }}>Who they are:</strong> {whoText}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => openDrawer({
+                        title: `Retention Campaign — ${selectedSegObj.displayLabel}`,
+                        audience: `${selectedSegObj.displayLabel} (${Number(selectedSegObj.count || 0).toLocaleString()} users)`,
+                        driver: segDrivers[0]?.feature || 'recent activity',
+                        estImpact: selectedSegObj.total_revenue_at_risk,
+                        action: actionText,
+                      })}
+                      style={{ fontSize: '0.72rem', fontWeight: 700, color: '#fff', background: '#4f46e5', border: 'none', borderRadius: '7px', padding: '0.32rem 0.7rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                    >
+                      <Send size={11} /> Draft Group Campaign
+                    </button>
+                    {onNavigate && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('users', selectedSegment)}
+                        style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0f172a', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '7px', padding: '0.32rem 0.68rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                      >
+                        View Users <ArrowRight size={12} />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSegment(null)}
+                      style={{ fontSize: '0.72rem', fontWeight: 700, color: '#475569', background: '#e2e8f0', border: 'none', borderRadius: '7px', padding: '0.32rem 0.6rem', cursor: 'pointer' }}
+                    >
+                      Close ×
+                    </button>
+                  </div>
+                </div>
+
+                {/* Quick numeric breakdown */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))', gap: '0.5rem' }}>
+                  {[
+                    { k: 'Users', v: Number(selectedSegObj.count || 0).toLocaleString() },
+                    { k: 'Avg Spend', v: formatCurrency(selectedSegObj.avg_monetary) },
+                    { k: 'Avg Orders', v: selectedSegObj.avg_frequency ? Number(selectedSegObj.avg_frequency).toFixed(1) : '—' },
+                    { k: 'Churn Risk', v: `${((selectedSegObj.avg_churn || 0) * 100).toFixed(1)}%` },
+                    { k: 'Value at Risk', v: formatCurrency(selectedSegObj.total_revenue_at_risk) },
+                    { k: 'Nudge Cost/User', v: formatCurrency(selectedSegObj.intervention_cost) },
+                  ].map((stat) => (
+                    <div key={stat.k} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.42rem 0.6rem' }}>
+                      <div style={{ fontSize: '0.64rem', fontWeight: 600, color: '#64748b' }}>{stat.k}</div>
+                      <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>{stat.v}</div>
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', fontSize: '0.75rem' }}>
+                  <div style={{ color: '#0f172a', fontWeight: 600 }}>
+                    <strong style={{ color: selectedSegObj.color }}>What to do:</strong> {actionText}
+                  </div>
+                  {segDrivers.length > 0 && (
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem' }}>
+                      <span style={{ fontSize: '0.69rem', fontWeight: 700, color: '#64748b' }}>Top drivers:</span>
+                      {segDrivers.map((d, idx) => (
+                        <span key={idx} style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.14rem 0.48rem', borderRadius: '999px', background: d.direction === 'increases_churn' ? 'rgba(225,29,72,0.09)' : 'rgba(5,150,105,0.09)', color: d.direction === 'increases_churn' ? '#be123c' : '#047857' }}>
+                          {formatFeatureName(d.feature)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            );
+          })()}
+        </AnimatePresence>
 
         {/* 1. Above-the-fold KPI Row (with target benchmark & ROI) */}
         <MetricCards
@@ -373,7 +456,7 @@ export default function ExecutiveDashboard({
               <span style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0f172a', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
                 <Sparkles size={14} color="#d97706" /> Revenue at Risk by Group
               </span>
-              <span style={{ fontSize: '0.67rem', color: '#64748b', fontWeight: 600 }}>Click bar to filter</span>
+              <span style={{ fontSize: '0.67rem', color: '#64748b', fontWeight: 600 }}>Click bar for details</span>
             </div>
             <div style={{ height: 215, flex: 1 }}>
               <ResponsiveContainer width="100%" height="100%">
@@ -382,10 +465,10 @@ export default function ExecutiveDashboard({
                   <YAxis
                     type="category"
                     dataKey="displayLabel"
-                    width={120}
+                    width={74}
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fontSize: 10.5, fontWeight: 700, fill: '#334155' }}
+                    tick={{ fontSize: 11, fontWeight: 700, fill: '#334155' }}
                   />
                   <Tooltip content={<CustomTooltip />} />
                   <Bar
@@ -414,7 +497,7 @@ export default function ExecutiveDashboard({
               <span style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0f172a', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
                 <Users size={14} color="#4f46e5" /> Segment Distribution
               </span>
-              <span style={{ fontSize: '0.67rem', color: '#64748b', fontWeight: 600 }}>Click to filter</span>
+              <span style={{ fontSize: '0.67rem', color: '#64748b', fontWeight: 600 }}>Click group for details</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', flex: 1 }}>
               <div style={{ width: 150, height: 150, margin: '0 auto' }}>

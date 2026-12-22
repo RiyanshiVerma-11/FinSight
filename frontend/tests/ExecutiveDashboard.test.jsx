@@ -120,4 +120,11 @@ describe('ExecutiveDashboard', () => {
     expect(screen.getByRole('complementary', { name: /Campaign Drawer/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Save to Campaign Queue/i })).toBeInTheDocument();
   });
+
+  it('opens segment detail panel when clicking a simple 1-word label', () => {
+    fireEvent.click(screen.getByRole('button', { name: /Slowing/i }));
+    expect(screen.getByRole('region', { name: /Slowing segment details/i })).toBeInTheDocument();
+    expect(screen.getByText(/Who they are:/i)).toBeInTheDocument();
+    expect(screen.getByText(/What to do:/i)).toBeInTheDocument();
+  });
 });
