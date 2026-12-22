@@ -27,6 +27,19 @@ def _warmup_dataset(fname):
         state._processing_status[fname] = "processing"
 
     fpath = os.path.join(state.DATASET_DIR, fname)
+    cache_json_path = os.path.join(state.BASE_DIR, "cache", f"{fname}.json")
+    if os.path.exists(cache_json_path):
+        try:
+            import json
+            with open(cache_json_path, "r", encoding="utf-8") as cf:
+                cached_result = json.load(cf)
+            with state._cache_lock:
+                state._results_cache[fname] = cached_result
+                state._processing_status[fname] = "ready"
+            logger.info(f"⚡ '{fname}' loaded instantly from precomputed cache")
+        except Exception as ce:
+            logger.warning(f"⚠️ Failed to load precomputed cache for '{fname}': {ce}")
+
     logger.info(f"⏳ Background processing '{fname}'...")
     try:
         import time

@@ -31,7 +31,7 @@ const NAV_ITEMS = [
 ];
 
 export default function DashboardLayout({
-  data, loading, error, datasets, selectedDataset, onDatasetChange,
+  data, loading, error, isSyncingLive, datasets, selectedDataset, onDatasetChange,
   onFileUpload, uploading, fetchDemoData,
   llmHypotheses, fetchLlmHypothesesMutation, llmLoading,
   onShowLanding
@@ -199,6 +199,25 @@ export default function DashboardLayout({
         <header className="top-control-bar">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <span className="active-tab-title">{activeNavItem.label}</span>
+            {isSyncingLive && (
+              <span
+                title="Showing instant snapshot while live backend wakes up"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  color: '#6366f1',
+                  background: 'rgba(99, 102, 241, 0.1)',
+                  padding: '0.25rem 0.65rem',
+                  borderRadius: '999px'
+                }}
+              >
+                <RefreshCw size={12} className="spin" />
+                Live engine waking up…
+              </span>
+            )}
           </div>
           <div className="controls-row tour-dataset">
             <select className="select-dataset" value={selectedDataset} onChange={(e) => onDatasetChange(e.target.value)}>

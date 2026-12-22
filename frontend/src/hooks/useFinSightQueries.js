@@ -18,7 +18,22 @@ export const useDatasets = () => {
   });
 };
 
+export const useDemoFallback = (enabled = true) => {
+  return useQuery({
+    queryKey: ['demo-fallback'],
+    queryFn: async () => {
+      const { data } = await axios.get('/demo-fallback.json');
+      return data;
+    },
+    enabled,
+    staleTime: Infinity,
+    retry: false,
+  });
+};
+
 export const useAnalytics = (datasetName, options = {}) => {
+  const { data: fallbackData } = useDemoFallback(!datasetName);
+
   return useQuery({
     queryKey: ['analytics', datasetName],
     queryFn: async () => {
@@ -30,12 +45,14 @@ export const useAnalytics = (datasetName, options = {}) => {
         return data;
       }
     },
+    placeholderData: !datasetName ? fallbackData : undefined,
     staleTime: Infinity, // Analytics data is pretty static per dataset
-    retry: (failureCount, error) => {
-      // Retry demo data fetch twice
-      if (!datasetName && failureCount < 2) return true;
+    retry: (failureCount) => {
+      // Retry demo data fetch while Render backend wakes up
+      if (!datasetName && failureCount < 4) return true;
       return false;
     },
+    retryDelay: 5000,
     ...options
   });
 };

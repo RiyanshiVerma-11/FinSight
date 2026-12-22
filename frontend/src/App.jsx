@@ -15,6 +15,7 @@ function App() {
   const {
     data: analyticsData,
     isLoading: isAnalyticsLoading,
+    isPlaceholderData,
     error: analyticsError,
     refetch: refetchAnalytics
   } = useAnalytics(selectedDataset, {
@@ -25,8 +26,9 @@ function App() {
   const { mutateAsync: fetchLlmHypothesesMutation, data: llmHypotheses, isPending: llmLoading } = useLlmHypotheses();
 
   const data = uploadedData || analyticsData;
-  const loading = isAnalyticsLoading && !uploadedData;
-  const error = analyticsError ? (analyticsError.response?.data?.detail || "The analytics engine is taking longer than usual to warm up. Please wait a moment and try clicking 'Demo Data' again.") : null;
+  const loading = isAnalyticsLoading && !data && !uploadedData;
+  const isSyncingLive = Boolean(isPlaceholderData && !uploadedData);
+  const error = !data && analyticsError ? (analyticsError.response?.data?.detail || "The analytics engine is taking longer than usual to warm up. Please wait a moment and try clicking 'Demo Data' again.") : null;
 
   const handleDatasetChange = (f) => {
     if (f !== undefined) {
@@ -64,6 +66,7 @@ function App() {
       data={data}
       loading={loading}
       error={error}
+      isSyncingLive={isSyncingLive}
       datasets={datasets}
       selectedDataset={selectedDataset}
       onDatasetChange={handleDatasetChange}
