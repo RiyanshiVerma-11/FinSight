@@ -235,87 +235,24 @@ export default function ExecutiveDashboard({ data, globalSimResult, onExportAll,
     : (topRiskSeg?.high_risk_count || s?.metrics?.total_high_risk_users || 0);
 
   return (
-    <div className="executive-view-wrapper" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <div className="executive-view-wrapper" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <motion.div
-        initial={{ opacity: 0, y: 10 }}
+        initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        style={{ 
-          width: '100%', 
-          background: '#ffffff', 
-          borderRadius: 'var(--radius-2xl)', 
-          border: '1px solid #e2e8f0', 
-          overflow: 'hidden', 
-          boxShadow: '0 20px 50px rgba(0,0,0,0.05)',
-          position: 'relative'
+        transition={{ duration: 0.2 }}
+        style={{
+          width: '100%',
+          background: '#ffffff',
+          borderRadius: '16px',
+          border: '1px solid #e2e8f0',
+          overflow: 'hidden',
+          boxShadow: '0 8px 28px rgba(15, 23, 42, 0.05)'
         }}
       >
-        {/* Glow Effect */}
-        <div style={{ position: 'absolute', top: 0, right: 0, width: '400px', height: '400px', background: 'radial-gradient(circle, rgba(99,102,241,0.03) 0%, transparent 70%)', pointerEvents: 'none' }} />
-
         <ExecutiveHeader totalUsers={totalUsers} s={s} onExportAll={onExportAll} />
 
-        {/* ── Plain-English Situation Summary ── */}
-        <div style={{ padding: '1.5rem 2.5rem 0' }}>
-          <div style={{ 
-            background: '#ffffff', 
-            border: '1px solid #e2e8f0',
-            padding: '2rem', 
-            borderRadius: '2rem',
-            position: 'relative',
-            overflow: 'hidden',
-            boxShadow: '0 4px 20px rgba(0,0,0,0.03)'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '2rem' }}>
-              <div style={{ 
-                background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', 
-                padding: '1rem', 
-                borderRadius: '18px', 
-                color: '#fff',
-                boxShadow: '0 10px 20px rgba(99, 102, 241, 0.2)',
-                flexShrink: 0
-              }}>
-                <Brain size={32} />
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1rem' }}>
-                  <span style={{ fontWeight: 900, fontSize: '0.85rem', textTransform: 'uppercase', color: '#6366f1', letterSpacing: '0.2em' }}>What This Means For You</span>
-                  <div style={{ height: 1, flex: 1, background: '#e2e8f0' }} />
-                  <span style={{ fontSize: '0.75rem', fontWeight: 900, color: '#10b981', background: '#ecfdf5', padding: '0.3rem 1rem', borderRadius: '30px', border: '1px solid #d1fae5' }}>AI Analysis Complete</span>
-                </div>
-                <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.75rem', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.04em' }}>
-                  {churnPct}% of your customers may be about to leave
-                </h3>
-                <p style={{ margin: 0, fontSize: '0.95rem', color: 'var(--text-secondary)', lineHeight: 1.7, fontWeight: 500 }}>
-                  Our AI analysed your customer data and found that roughly <strong style={{ color: '#f43f5e' }}>{churnPct}% of customers are showing early warning signs</strong> of leaving. 
-                  If no action is taken, this could mean losing up to <strong style={{ color: '#0f172a' }}>{formatCurrency(revAtRisk)} in revenue</strong> over the next few months.{' '}
-                  {s?.potential_recovery?.is_adaptive 
-                    ? `Even though the overall churn rate looks low, we've spotted a high-value group you can win back — potentially saving ${formatCurrency(potentialSaved)}.`
-                    : `The biggest risk is in the "${prioritySegmentName}" group, where ${priorityRiskCount} customers are flagged as high-risk.`
-                  }{' '}
-                  The good news: FinSight has built you a <strong>step-by-step Action Playbook</strong> showing exactly what to do to bring them back.
-                </p>
-                <div style={{ marginTop: '2rem', display: 'flex', gap: '3rem', flexWrap: 'wrap' }}>
-                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.9rem', fontWeight: 800 }}>
-                      <div style={{ background: driftStatus === 'STABLE' ? '#6366f1' : '#f43f5e', width: 10, height: 10, borderRadius: '50%' }} />
-                      <span style={{ color: 'var(--text-muted)' }}>Data Reliability:</span> 
-                      <FormulaTooltip formula="Data Reliability tells you how trustworthy these numbers are. 'STABLE' means the AI was trained on data similar to your current customers, so the predictions are very reliable. 'DRIFT' means customer behaviour has changed significantly — the AI should be retrained for best accuracy." color={driftStatus === 'STABLE' ? '#6366f1' : '#f43f5e'}>
-                        <span style={{ color: driftStatus === 'STABLE' ? '#6366f1' : '#f43f5e', cursor: 'help' }}>{driftStatus === 'STABLE' ? '✅ Reliable' : '⚠️ Changed'}</span>
-                      </FormulaTooltip>
-                   </div>
-                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.9rem', fontWeight: 800 }}>
-                      <AlertTriangle size={18} color="#f59e0b" />
-                      <span style={{ color: 'var(--text-muted)' }}>Most urgent group:</span> 
-                      <span style={{ color: '#f59e0b' }}>"{prioritySegmentName}" ({priorityRiskCount} customers)</span>
-                   </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-
-        {/* KPI Row */}
-        <MetricCards 
+        {/* 1. Above-the-fold KPI Row */}
+        <MetricCards
           totalUsers={totalUsers}
           churnPct={churnPct}
           revenueWeightedPct={revenueWeightedPct}
@@ -325,403 +262,427 @@ export default function ExecutiveDashboard({ data, globalSimResult, onExportAll,
           domain={domain}
         />
 
-        <ActionPlanSection 
-          prioritySegmentName={prioritySegmentName} 
-          priorityRiskCount={priorityRiskCount} 
-          s={s} 
-          potentialSaved={potentialSaved} 
-          confidence={confidence} 
-          driftStatus={driftStatus} 
-          onNavigate={onNavigate} 
-        />
-
-        {/* ── Strategic Playbook Card (Horizontal, 3 Columns) ── */}
-        <div style={{ padding: '0 2.5rem 2rem' }}>
-           <div style={{ background: 'var(--bg-input)', padding: '1.75rem', borderRadius: '24px', border: '1px solid var(--border)', position: 'relative' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
-                 <div style={{ background: 'rgba(16,185,129,0.1)', padding: '0.5rem', borderRadius: '10px', color: '#10b981' }}>
-                    <Target size={20} />
-                 </div>
-                 <div style={{ fontWeight: 900, fontSize: '1.1rem', letterSpacing: '-0.01em', color: 'var(--text-primary)' }}>Your Action Recommendations</div>
-                 <span style={{ marginLeft: 'auto', fontSize: '0.6rem', fontWeight: 900, background: '#10b981', color: '#fff', padding: '0.2rem 0.5rem', borderRadius: '10px' }}>AI-POWERED</span>
+        {/* 2. Primary Visuals Row: Forecast Chart + Executive Brief */}
+        <div
+          className="exec-grid-main"
+          style={{
+            padding: '1.15rem 1.5rem 0',
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1.55fr) minmax(0, 1fr)',
+            gap: '1rem',
+            alignItems: 'stretch'
+          }}
+        >
+          {/* Forecast Chart */}
+          <div style={{ background: '#f8fafc', padding: '1.15rem 1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: '0.98rem', color: '#0f172a', letterSpacing: '-0.015em' }}>Intervention Impact Forecast</div>
+                <div style={{ fontSize: '0.73rem', color: '#64748b', fontWeight: 500 }}>Projected churn rate over 6 months — baseline vs. intervention</div>
               </div>
-              
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.5rem' }}>
-                 {(s?.hypotheses || []).slice(0, 3).map((h, idx) => (
-                    <motion.div 
-                       whileHover={{ scale: 1.02 }}
-                       key={idx}
-                       onClick={() => setSelectedHypothesis(h)}
-                       style={{ 
-                          padding: '1.25rem', 
-                          background: 'rgba(255,255,255,0.8)', 
-                          borderRadius: '18px', 
-                          border: '1px solid rgba(0,0,0,0.05)',
-                          borderLeft: `6px solid ${CHART_COLORS[idx % CHART_COLORS.length]}`,
-                          boxShadow: '0 4px 6px rgba(0,0,0,0.02)',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          justifyContent: 'space-between'
-                       }}
-                    >
-                       <div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
-                             <span style={{ fontWeight: 900, fontSize: '0.7rem', textTransform: 'uppercase', color: '#6366f1', letterSpacing: '0.05em' }}>{h.driver || 'Behavioral'}</span>
-                             <span style={{ fontSize: '0.65rem', fontWeight: 900, background: h.impact === 'Critical' ? 'rgba(244,63,94,0.1)' : 'rgba(245,158,11,0.1)', color: h.impact === 'Critical' ? '#f43f5e' : '#f59e0b', padding: '0.2rem 0.6rem', borderRadius: '20px' }}>
-                                {h.impact} Impact
-                             </span>
-                          </div>
-                          <div style={{ fontWeight: 900, fontSize: '1.05rem', marginBottom: '0.5rem', color: '#1e293b', lineHeight: 1.3 }}>{h.title}</div>
-                          <div style={{ fontSize: '0.82rem', color: '#475569', lineHeight: 1.6, fontWeight: 500, marginBottom: '1.25rem' }}>{h.hypothesis}</div>
-                       </div>
-                       
-                       <div>
-                          <div style={{ padding: '0.75rem', background: 'rgba(99,102,241,0.04)', borderRadius: '12px', border: '1px dashed rgba(99,102,241,0.2)' }}>
-                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#6366f1' }}>
-                                <Zap size={14} /> 
-                                <span style={{ lineHeight: 1.4 }}><strong>Execution Plan:</strong> {h.test || h.action}</span>
-                             </div>
-                             {h.expected_lift_pct && (
-                                <FormulaTooltip formula="Projected Lift = (Behavioral Gap x Model Confidence). This represents the percentage of 'At-Risk' revenue we expect to save by implementing this specific strategy." color="#10b981">
-                                   <div style={{ marginTop: '0.4rem', fontSize: '0.7rem', color: '#10b981', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.3rem', cursor: 'help' }}>
-                                      <TrendingUp size={12} /> Projected Recovery: +{h.expected_lift_pct}% Revenue Retention
-                                   </div>
-                                </FormulaTooltip>
-                             )}
-                          </div>
-
-                          <div 
-                             onClick={(e) => {
-                                e.stopPropagation();
-                                alert(`[AI CAMPAIGN TEMPLATE]\n\nSubject: ${h.title}\n\nRecommended Channel: Email & Push Notification\nTarget Audience: ${h.driver} Segment\n\nTemplate:\n"Hi there, we noticed your ${h.driver} has changed. To help you get more value, we've unlocked a special ${h.test || 'offer'} just for you!"`);
-                             }}
-                             style={{ 
-                                marginTop: '0.85rem', textAlign: 'right', fontSize: '0.65rem', 
-                                fontWeight: 900, color: '#6366f1', cursor: 'pointer', textDecoration: 'underline'
-                             }}>
-                             View Multi-Channel Template &rarr;
-                          </div>
-                       </div>
-                    </motion.div>
-                 ))}
+              <div style={{ display: 'flex', gap: '0.9rem', fontSize: '0.72rem', fontWeight: 700 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#e11d48' }}>
+                  <span style={{ width: 9, height: 9, borderRadius: '3px', background: '#f43f5e' }} /> Baseline
+                </span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#059669' }}>
+                  <span style={{ width: 9, height: 9, borderRadius: '3px', background: '#10b981' }} /> With FinSight
+                </span>
               </div>
-
-              <button 
-                 onClick={onNavigate ? () => onNavigate('simulation') : undefined}
-                 style={{ 
-                   marginTop: '1.5rem', width: '100%', padding: '1.15rem', 
-                   background: 'linear-gradient(135deg, #1e293b, #0f172a)', 
-                   color: '#fff', border: 'none', borderRadius: '16px', 
-                   fontWeight: 900, fontSize: '0.9rem', cursor: 'pointer',
-                   boxShadow: '0 10px 20px rgba(0,0,0,0.15)',
-                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.75rem'
-                 }}
-              >
-                 <Target size={18} /> Open Full Action Playbook &rarr; (See all recommendations for every customer group)
-              </button>
-           </div>
-        </div>
-
-        <div className="exec-grid-main" style={{ padding: '0 2.5rem 2.5rem', display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: '2rem' }}>
-          {/* Left Column: Intelligence Visuals */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-             {/* Forecast Chart */}
-             <div style={{ background: 'var(--bg-input)', padding: '1.75rem', borderRadius: '24px', border: '1px solid var(--border)', position: 'relative' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-                   <div>
-                      <div style={{ fontWeight: 900, fontSize: '1.1rem', color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>Intervention Impact Forecast</div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Projected churn reduction over 6 months</div>
-                   </div>
-                   <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#6366f1', background: 'rgba(99,102,241,0.1)', padding: '0.4rem 0.8rem', borderRadius: '8px', letterSpacing: '0.05em' }}>PROBABILISTIC MODEL</div>
-                </div>
-                <div style={{ height: 260 }}>
-                   <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={forecastData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                         <defs>
-                            <linearGradient id="colorBaseline" x1="0" y1="0" x2="0" y2="1">
-                               <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.2}/>
-                               <stop offset="95%" stopColor="#f43f5e" stopOpacity={0}/>
-                            </linearGradient>
-                            <linearGradient id="colorOptimized" x1="0" y1="0" x2="0" y2="1">
-                               <stop offset="5%" stopColor="#10b981" stopOpacity={0.2}/>
-                               <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-                            </linearGradient>
-                         </defs>
-                          <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{fontSize: 11, fontWeight: 700, fill: '#94a3b8'}} dy={10} />
-                          <YAxis hide domain={[0, 'auto']} />
-                          <Tooltip content={<CustomTooltip />} />
-                          {/* Draw Baseline Churn Risk (higher/worse, red) in the background */}
-                          <Area type="monotone" dataKey="baseline" stroke="#f43f5e" strokeWidth={3} fillOpacity={1} fill="url(#colorBaseline)" name="No Intervention (Baseline Risk)" />
-                          {/* Draw Optimized Churn Risk (lower/better, green) in the foreground */}
-                          <Area type="monotone" dataKey="risk" stroke="#10b981" strokeWidth={3} fillOpacity={1} fill="url(#colorOptimized)" name="With FinSight (Intervention Active)" />
-                       </AreaChart>
-                   </ResponsiveContainer>
-                </div>
-                <div style={{ display: 'flex', gap: '2rem', marginTop: '1.5rem', justifyContent: 'center' }}>
-                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem', fontWeight: 700, color: '#f43f5e' }}>
-                      <div style={{ width: 12, height: 12, borderRadius: '4px', background: '#f43f5e', opacity: 0.2, border: '2px solid #f43f5e' }} /> No Intervention (Baseline Risk)
-                   </div>
-                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem', fontWeight: 700, color: '#10b981' }}>
-                      <div style={{ width: 12, height: 12, borderRadius: '4px', background: '#10b981', opacity: 0.2, border: '2px solid #10b981' }} /> With FinSight (Intervention Active)
-                   </div>
-                </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '1.5rem', padding: '0.85rem', background: 'rgba(99,102,241,0.05)', borderRadius: '8px', borderLeft: '3px solid #6366f1' }}>
-                   <strong>How to read this:</strong> The red area represents the projected churn risk if no action is taken (No Intervention). The green area represents the lower risk profile achieved by adopting FinSight's recommended interventions.
-                </div>
-             </div>
-
-             {/* Bottom Row: Persona Distribution & Key Metrics */}
-             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                <div style={{ background: 'var(--bg-input)', padding: '1.5rem', borderRadius: '24px', border: '1px solid var(--border)' }}>
-                   <div style={{ fontWeight: 800, fontSize: '0.95rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <Users size={16} color="#6366f1" />
-                      Segment Distribution
-                   </div>
-                   <div style={{ height: 180 }}>
-                      <ResponsiveContainer width="100%" height="100%">
-                         <PieChart>
-                            <Pie
-                               data={segChurn}
-                               innerRadius={60}
-                               outerRadius={80}
-                               paddingAngle={5}
-                               dataKey="count"
-                               nameKey="segment"
-                            >
-                               {segChurn.map((entry, index) => (
-                                  <Cell key={`cell-${index}`} fill={PERSONA_DEFINITIONS[entry.segment]?.color || COLORS[index % COLORS.length]} />
-                               ))}
-                            </Pie>
-                            <Tooltip content={<CustomTooltip />} />
-                         </PieChart>
-                      </ResponsiveContainer>
-                   </div>
-                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginTop: '1rem' }}>
-                      {segChurn.slice(0, 4).map((seg, i) => (
-                         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.7rem', fontWeight: 700 }}>
-                            <div style={{ width: 8, height: 8, borderRadius: '50%', background: PERSONA_DEFINITIONS[seg.segment]?.color || '#6366f1' }} />
-                            <span style={{ color: 'var(--text-secondary)' }}>{PERSONA_DEFINITIONS[seg.segment]?.label || seg.segment}</span>
-                         </div>
-                      ))}
-                   </div>
-                   <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '1rem', padding: '0.75rem', background: 'rgba(16,185,129,0.05)', borderRadius: '8px', borderLeft: '3px solid #10b981' }}>
-                      <strong>How to read this:</strong> This pie chart breaks down our user base into behavioral segments. Larger slices mean more users fall into that specific persona category.
-                   </div>
-                </div>
-
-                <div style={{ background: 'var(--bg-input)', padding: '1.5rem', borderRadius: '24px', border: '1px solid var(--border)' }}>
-                   <div style={{ fontWeight: 800, fontSize: '0.95rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <TrendingDown size={16} color="#f43f5e" />
-                      Revenue-Weighted Risk (Per Segment)
-                   </div>
-                   <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '1.25rem', padding: '0.75rem', background: 'rgba(244,63,94,0.05)', borderRadius: '8px', borderLeft: '3px solid #f43f5e' }}>
-                      <strong>How to read this:</strong> These progress bars show the revenue-weighted risk level for each segment. Longer bars indicate a higher expected financial loss from users in this group. Focus your retention efforts on the segments with the longest bars!
-                   </div>
-                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                       {segChurn.slice(0, 5).map((seg, i) => (
-                          <div key={i} style={{ borderBottom: i < 4 ? '1px solid rgba(0,0,0,0.02)' : 'none', paddingBottom: i < 4 ? '0.75rem' : 0 }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 800, marginBottom: '0.25rem' }}>
-                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                    <span style={{ color: '#0f172a' }}>{PERSONA_DEFINITIONS[seg.segment]?.label || seg.segment}</span>
-                                    <span style={{ 
-                                       fontSize: '0.65rem', 
-                                       fontWeight: 900, 
-                                       padding: '0.1rem 0.5rem', 
-                                       borderRadius: '20px',
-                                       background: seg.status === 'CRITICAL' ? 'rgba(244,63,94,0.1)' : seg.status === 'WARNING' ? 'rgba(245,158,11,0.1)' : 'rgba(16,185,129,0.1)',
-                                       color: seg.status === 'CRITICAL' ? '#f43f5e' : seg.status === 'WARNING' ? '#f59e0b' : '#10b981'
-                                    }}>
-                                       {seg.status} ({(seg.avg_churn * 100).toFixed(1)}%)
-                                    </span>
-                                 </div>
-                              </div>
-                              <div style={{ fontSize: '0.68rem', color: '#64748b', fontWeight: 600, marginBottom: '0.6rem', lineHeight: 1.4 }}>
-                                 {seg.definition || PERSONA_DEFINITIONS[seg.segment]?.[domain] || PERSONA_DEFINITIONS[seg.segment]?.description || 'Behavioral segment based on ML scoring.'}
-                              </div>
-                             <div style={{ height: 6, background: 'rgba(0,0,0,0.03)', borderRadius: 10, overflow: 'hidden' }}>
-                                <motion.div 
-                                   initial={{ width: 0 }}
-                                   animate={{ width: `${seg.avg_churn * 100}%` }}
-                                   style={{ height: '100%', background: PERSONA_DEFINITIONS[seg.segment]?.color || '#6366f1', borderRadius: 10 }} 
-                                />
-                             </div>
-                          </div>
-                       ))}
-                    </div>
-                 </div>
-              </div>
-             {/* ── Lifecycle Stage Distribution ── */}
-             <div style={{ background: 'var(--bg-input)', padding: '1.5rem', borderRadius: '24px', border: '1px solid var(--border)', marginTop: '0' }}>
-                <div style={{ fontWeight: 800, fontSize: '0.95rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                   <Activity size={16} color="#06b6d4" />
-                   Customer Lifecycle Stages
-                </div>
-                <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-                   {Object.entries(s?.lifecycle_stages || {}).map(([stage, count], i) => (
-                      <motion.div 
-                         whileHover={{ scale: 1.02 }}
-                         key={stage} 
-                         style={{ 
-                           flex: 1, 
-                           minWidth: '150px', 
-                           background: 'var(--bg-card)', 
-                           padding: '1.25rem', 
-                           borderRadius: '16px', 
-                           border: '1px solid rgba(0,0,0,0.05)',
-                           boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
-                         }}
-                      >
-                         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', marginBottom: '0.25rem' }}>{stage}</div>
-                         <div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-primary)' }}>{count.toLocaleString()}</div>
-                      </motion.div>
-                   ))}
-                </div>
-                <div style={{ marginTop: '1rem', fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, padding: '0.75rem', background: 'rgba(6,182,212,0.05)', borderRadius: '8px', borderLeft: '3px solid #06b6d4', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                   <div>
-                     <strong>Insight:</strong> {(s?.lifecycle_stages?.['New'] || 0) > 0 ? `${Math.round(((s?.lifecycle_stages?.['New'] || 0) / Math.max(totalUsers, 1)) * 100)}% users are in 'Onboarding' phase. Ensure they make their 2nd purchase (Critical Threshold) to prevent early churn.` : "Monitor lifecycle transitions carefully to prevent early churn."}
-                   </div>
-                   {(s?.lifecycle_stages?.['New'] || 0) > 0 && (
-                     <button 
-                       onClick={() => setShowOnboardingList(true)}
-                       style={{ 
-                         background: '#06b6d4', color: '#fff', border: 'none', padding: '0.4rem 0.8rem', 
-                         borderRadius: '6px', fontSize: '0.7rem', fontWeight: 800, cursor: 'pointer',
-                         whiteSpace: 'nowrap'
-                       }}>
-                       View Onboarding List
-                     </button>
-                   )}
-                </div>
-             </div>
-
-             {/* ── Top Products Correlated with Churn ── */}
-             {s?.product_mix?.overall && s.product_mix.overall.length > 0 && (
-                <div style={{ background: 'var(--bg-input)', padding: '1.5rem', borderRadius: '24px', border: '1px solid var(--border)' }}>
-                   <div style={{ fontWeight: 800, fontSize: '0.95rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <Briefcase size={16} color="#f59e0b" />
-                      Top Products Correlated with Churn
-                   </div>
-                   <div style={{ overflowX: 'auto' }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
-                         <thead>
-                            <tr style={{ borderBottom: '1px solid var(--border-light)', textAlign: 'left', color: 'var(--text-muted)' }}>
-                               <th style={{ padding: '0.75rem 0', fontWeight: 700 }}>Product Name</th>
-                               <th style={{ padding: '0.75rem 0', fontWeight: 700 }}>Orders</th>
-                               <th style={{ padding: '0.75rem 0', fontWeight: 700 }}>Risk Correlation</th>
-                            </tr>
-                         </thead>
-                         <tbody>
-                            {s.product_mix.overall.slice(0, 4).map((p, i) => (
-                               <tr key={i} style={{ borderBottom: '1px solid rgba(0,0,0,0.02)' }}>
-                                  <td style={{ padding: '0.75rem 0', fontWeight: 700, color: 'var(--text-primary)', maxWidth: '200px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={p.product}>{p.product}</td>
-                                  <td style={{ padding: '0.75rem 0', fontWeight: 600, color: 'var(--text-secondary)' }}>{p.count}</td>
-                                  <td style={{ padding: '0.75rem 0' }}>
-                                     <span style={{ 
-                                        padding: '0.3rem 0.5rem', borderRadius: '6px', fontSize: '0.7rem', fontWeight: 700,
-                                        background: p.risk_level === 'High' ? 'rgba(244,63,94,0.1)' : p.risk_level === 'Low' ? 'rgba(16,185,129,0.1)' : 'rgba(99,102,241,0.1)',
-                                        color: p.risk_level === 'High' ? '#f43f5e' : p.risk_level === 'Low' ? '#10b981' : '#6366f1'
-                                     }}>
-                                        {p.risk_insight}
-                                     </span>
-                                  </td>
-                               </tr>
-                            ))}
-                         </tbody>
-                      </table>
-                   </div>
-                </div>
-             )}
-
-          </div>
-
-          {/* Right Column: Strategic Insights & Decision Intelligence */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-             
-             {/* ── Plain Language Glossary ── */}
-             <div style={{ background: 'linear-gradient(135deg, #f8fafc, #f1f5f9)', padding: '1.5rem', borderRadius: '24px', border: '1px dashed #6366f1' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1rem' }}>
-                   <Lightbulb size={20} color="#6366f1" />
-                   <div style={{ fontWeight: 900, fontSize: '0.9rem', color: '#1e293b' }}>Quick Glossary — What do these words mean?</div>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                   {[
-                     { term: 'Churn Risk', def: 'The chance a customer stops using your product. Higher % = more likely to leave.' },
-                     { term: 'Revenue at Risk', def: 'Money you could lose if at-risk customers actually leave. Your "danger zone".' },
-                     { term: 'Revenue You Can Save', def: 'How much of that money you can recover by running the right campaigns.' },
-                     { term: 'AI Accuracy', def: 'How reliable the predictions are. Above 75% is good; above 85% is excellent.' },
-                     { term: 'Customer Segments', def: 'Groups of customers with similar behaviour — Champions (best) and At Risk (needs attention).' },
-                   ].map((g, i) => (
-                      <div key={i} style={{ fontSize: '0.8rem', lineHeight: 1.5, background: 'rgba(99,102,241,0.03)', borderRadius: '8px', padding: '0.5rem 0.75rem', border: '1px solid rgba(99,102,241,0.08)' }}>
-                        <strong style={{ color: '#4f46e5', fontWeight: 900 }}>{g.term}:</strong>{' '}
-                        <span style={{ color: '#1e293b', fontWeight: 600 }}>{g.def}</span>
-                      </div>
-                    ))}
-                 </div>
-             </div>
-
-             {/* Decision Confidence Card */}
-             <div style={{ background: 'linear-gradient(145deg, #1e293b, #0f172a)', padding: '2rem', borderRadius: '24px', color: '#fff', boxShadow: '0 15px 35px rgba(0,0,0,0.2)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                   <div style={{ fontWeight: 800, fontSize: '0.9rem', color: 'rgba(255,255,255,0.9)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Your Numbers at a Glance</div>
-                   <ShieldCheck size={18} color="#10b981" />
-                </div>
-                
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                    {[
-                       { label: 'AI Accuracy Score', value: formatMetricPct(s?.metrics?.roc_auc), color: '#34d399' },
-                       { label: 'Revenue at Risk', value: formatCurrency(revAtRisk), color: '#fb7185' },
-                       { label: 'Revenue You Can Save', value: formatCurrency(potentialSaved), color: '#818cf8' },
-                    ].map((row, i) => (
-                      <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                         <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'rgba(255,255,255,0.85)' }}>{row.label}</span>
-                         <span style={{ fontSize: '1rem', fontWeight: 900, color: row.color }}>{row.value}</span>
-                      </div>
-                   ))}
-                </div>
-
-                <div style={{ marginTop: '2rem', textAlign: 'center' }}>
-                   <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)', fontWeight: 800, marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Revenue You Can Save Right Now</div>
-                   <div style={{ fontSize: '2.5rem', fontWeight: 900, color: '#fff', letterSpacing: '-0.04em' }}>
-                     {formatCurrency(potentialSaved)}
-                   </div>
-                   <div style={{ height: 4, width: '100%', background: 'rgba(255,255,255,0.05)', borderRadius: 2, marginTop: '1rem', overflow: 'hidden' }}>
-                      <motion.div initial={{ width: 0 }} animate={{ width: '65%' }} style={{ height: '100%', background: '#10b981' }} />
-                   </div>
-                   {onNavigate && (
-                     <button 
-                       onClick={() => onNavigate('explainability')}
-                       style={{ 
-                         marginTop: '1.5rem', width: '100%', padding: '0.8rem', borderRadius: '12px',
-                         background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.1)',
-                         color: '#fff', fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer',
-                         display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem',
-                         transition: 'all 0.2s'
-                       }}
-                     >
-                       <Brain size={16} /> See Why the AI Made These Decisions &rarr;
-                     </button>
-                   )}
-                </div>
-             </div>
-          </div>
-        </div>
-        <div style={{ padding: '1.25rem 2.5rem', background: 'rgba(0,0,0,0.02)', borderTop: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-              <Info size={14} />
-              Probabilistic intelligence engine active. Data updated in real-time. (Last updated: {new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})})
-           </div>
-            <div style={{ fontSize: '0.7rem', fontWeight: 700, background: 'rgba(16,185,129,0.1)', color: '#10b981', padding: '0.3rem 0.8rem', borderRadius: '8px', border: '1px solid rgba(16,185,129,0.2)' }}>
-               FinSight AI (ROC-AUC {formatMetricPct(s?.metrics?.roc_auc)}) {s?.metrics?.roc_auc === undefined ? 'awaiting model evidence' : (() => {
-                  const aucDiff = ((s.metrics.roc_auc / 0.68 - 1) * 100);
-                  return aucDiff >= 0 
-                    ? `outperforms standard baseline by +${aucDiff.toFixed(1)}%`
-                    : `differs from baseline by ${aucDiff.toFixed(1)}%`;
-                })()}
             </div>
-           <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)' }}>
-              FinSight AI · v3.2.0-STABLE
-           </div>
+            <div style={{ height: 215, flex: 1 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={forecastData} margin={{ top: 8, right: 10, left: -18, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="colorBaseline" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.22} />
+                      <stop offset="95%" stopColor="#f43f5e" stopOpacity={0} />
+                    </linearGradient>
+                    <linearGradient id="colorOptimized" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.22} />
+                      <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 600, fill: '#64748b' }} dy={6} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#94a3b8' }} tickFormatter={(v) => `${v}%`} />
+                  <Tooltip content={<CustomTooltip />} />
+                  <Area type="monotone" dataKey="baseline" stroke="#f43f5e" strokeWidth={2.5} fillOpacity={1} fill="url(#colorBaseline)" name="No Intervention (Baseline Risk)" />
+                  <Area type="monotone" dataKey="risk" stroke="#10b981" strokeWidth={2.5} fillOpacity={1} fill="url(#colorOptimized)" name="With FinSight (Intervention Active)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Executive Brief & Numbers at a Glance */}
+          <div style={{ background: 'linear-gradient(155deg, #0f172a 0%, #1e293b 100%)', padding: '1.25rem', borderRadius: '14px', color: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.9rem' }}>
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
+                <span style={{ fontWeight: 700, fontSize: '0.78rem', color: '#a5b4fc' }}>Executive Briefing</span>
+                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: driftStatus === 'STABLE' ? '#34d399' : '#fbbf24', background: driftStatus === 'STABLE' ? 'rgba(16,185,129,0.14)' : 'rgba(245,158,11,0.14)', padding: '0.18rem 0.55rem', borderRadius: '999px' }}>
+                  {driftStatus === 'STABLE' ? 'Data Reliable' : 'Drift Detected'}
+                </span>
+              </div>
+              <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '1.18rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.3, letterSpacing: '-0.02em' }}>
+                {churnPct}% of customers show churn warning signs
+              </h3>
+              <p style={{ margin: 0, fontSize: '0.78rem', color: 'rgba(255,255,255,0.78)', lineHeight: 1.55 }}>
+                {s?.potential_recovery?.is_adaptive
+                  ? `Overall churn looks low, but targeted retention can recover ${formatCurrency(potentialSaved)} from high-value warning accounts.`
+                  : `Top risk sits in "${prioritySegmentName}" (${priorityRiskCount} flagged users), putting ${formatCurrency(revAtRisk)} at risk.`}
+              </p>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', paddingTop: '0.75rem', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+              <div style={{ background: 'rgba(255,255,255,0.06)', borderRadius: '10px', padding: '0.6rem 0.75rem' }}>
+                <div style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.6)', fontWeight: 600 }}>AI Accuracy</div>
+                <div style={{ fontSize: '1.08rem', fontWeight: 800, color: '#34d399', fontVariantNumeric: 'tabular-nums' }}>{formatMetricPct(s?.metrics?.roc_auc)}</div>
+              </div>
+              <div style={{ background: 'rgba(255,255,255,0.06)', borderRadius: '10px', padding: '0.6rem 0.75rem' }}>
+                <div style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.6)', fontWeight: 600 }}>Priority Group</div>
+                <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#fbbf24', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={prioritySegmentName}>{prioritySegmentName}</div>
+              </div>
+            </div>
+
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('explainability')}
+                style={{
+                  width: '100%',
+                  padding: '0.58rem 0.9rem',
+                  borderRadius: '9px',
+                  background: '#4f46e5',
+                  border: 'none',
+                  color: '#fff',
+                  fontWeight: 700,
+                  fontSize: '0.78rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  gap: '0.45rem'
+                }}
+              >
+                <Brain size={14} /> Explore AI Drivers &amp; SHAP
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* 3. Segments Row */}
+        <div style={{ padding: '1rem 1.5rem 0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
+          {/* Segment Distribution Donut */}
+          <div style={{ background: '#f8fafc', padding: '1.15rem 1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#0f172a', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <Users size={15} color="#4f46e5" /> Segment Distribution
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', flex: 1 }}>
+              <div style={{ width: 170, height: 170, margin: '0 auto' }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={segChurn}
+                      innerRadius={52}
+                      outerRadius={76}
+                      paddingAngle={3}
+                      dataKey="count"
+                      nameKey="segment"
+                    >
+                      {segChurn.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={PERSONA_DEFINITIONS[entry.segment]?.color || COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip content={<CustomTooltip />} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div style={{ flex: 1, minWidth: '150px', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                {segChurn.slice(0, 6).map((seg, i) => (
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.76rem', gap: '0.5rem' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', color: '#334155', fontWeight: 600 }}>
+                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: PERSONA_DEFINITIONS[seg.segment]?.color || COLORS[i % COLORS.length], flexShrink: 0 }} />
+                      {seg.segment}
+                    </span>
+                    <span style={{ fontWeight: 700, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
+                      {Number(seg.count || 0).toLocaleString()}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Revenue-Weighted Risk per Segment */}
+          <div style={{ background: '#f8fafc', padding: '1.15rem 1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+            <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#0f172a', marginBottom: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <TrendingDown size={15} color="#e11d48" /> Revenue-Weighted Risk by Segment
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+              {segChurn.slice(0, 5).map((seg, i) => (
+                <div key={i}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem', marginBottom: '0.28rem', gap: '0.5rem' }}>
+                    <span style={{ color: '#0f172a', fontWeight: 700 }}>
+                      {seg.segment}
+                      <span style={{ color: '#64748b', fontWeight: 500, marginLeft: '0.35rem', fontSize: '0.7rem' }}>
+                        {PERSONA_DEFINITIONS[seg.segment]?.label || ''}
+                      </span>
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '0.67rem',
+                        fontWeight: 700,
+                        padding: '0.12rem 0.45rem',
+                        borderRadius: '999px',
+                        fontVariantNumeric: 'tabular-nums',
+                        background: seg.status === 'CRITICAL' ? 'rgba(244,63,94,0.1)' : seg.status === 'WARNING' ? 'rgba(245,158,11,0.12)' : 'rgba(16,185,129,0.1)',
+                        color: seg.status === 'CRITICAL' ? '#e11d48' : seg.status === 'WARNING' ? '#b45309' : '#059669'
+                      }}
+                    >
+                      {seg.status || 'OK'} · {(seg.avg_churn * 100).toFixed(1)}%
+                    </span>
+                  </div>
+                  <div style={{ height: 7, background: '#e2e8f0', borderRadius: 999, overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${Math.min(100, Math.max(2, (seg.avg_churn || 0) * 100))}%`,
+                        background: PERSONA_DEFINITIONS[seg.segment]?.color || '#4f46e5',
+                        borderRadius: 999
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* 4. Strategic Playbook Cards (3 Columns) */}
+        <div style={{ padding: '1rem 1.5rem 0' }}>
+          <div style={{ background: '#f8fafc', padding: '1.1rem 1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <div style={{ background: 'rgba(16,185,129,0.12)', padding: '0.35rem', borderRadius: '8px', color: '#059669', display: 'flex' }}>
+                  <Target size={16} />
+                </div>
+                <span style={{ fontWeight: 800, fontSize: '0.96rem', color: '#0f172a' }}>Your Action Recommendations</span>
+                <span style={{ fontSize: '0.65rem', fontWeight: 700, background: '#059669', color: '#fff', padding: '0.14rem 0.5rem', borderRadius: '999px' }}>AI-Powered</span>
+              </div>
+              <button
+                type="button"
+                onClick={onNavigate ? () => onNavigate('simulation') : undefined}
+                style={{
+                  background: 'transparent',
+                  border: '1px solid #cbd5e1',
+                  color: '#0f172a',
+                  padding: '0.35rem 0.75rem',
+                  borderRadius: '8px',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                Open Full Playbook
+              </button>
+            </div>
+
+            {(s?.hypotheses || []).length > 0 ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.85rem' }}>
+                {(s?.hypotheses || []).slice(0, 3).map((h, idx) => (
+                  <div
+                    key={idx}
+                    onClick={() => setSelectedHypothesis(h)}
+                    style={{
+                      padding: '0.95rem 1rem',
+                      background: '#ffffff',
+                      borderRadius: '12px',
+                      border: '1px solid #e2e8f0',
+                      borderLeft: `4px solid ${CHART_COLORS[idx % CHART_COLORS.length]}`,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: '0.65rem'
+                    }}
+                  >
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+                        <span style={{ fontWeight: 700, fontSize: '0.7rem', color: '#4f46e5' }}>{h.driver || 'Behavioral'}</span>
+                        <span style={{ fontSize: '0.66rem', fontWeight: 700, background: h.impact === 'Critical' ? 'rgba(244,63,94,0.1)' : 'rgba(245,158,11,0.12)', color: h.impact === 'Critical' ? '#e11d48' : '#b45309', padding: '0.14rem 0.45rem', borderRadius: '999px' }}>
+                          {h.impact} Impact
+                        </span>
+                      </div>
+                      <div style={{ fontWeight: 800, fontSize: '0.9rem', marginBottom: '0.3rem', color: '#0f172a', lineHeight: 1.3 }}>{h.title}</div>
+                      <div style={{ fontSize: '0.76rem', color: '#475569', lineHeight: 1.48 }}>{h.hypothesis}</div>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                      <div style={{ padding: '0.5rem 0.65rem', background: 'rgba(79,70,229,0.05)', borderRadius: '8px', fontSize: '0.72rem', fontWeight: 600, color: '#4338ca', lineHeight: 1.35 }}>
+                        <Zap size={12} style={{ verticalAlign: 'middle', marginRight: '0.3rem' }} />
+                        {h.test || h.action}
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.7rem' }}>
+                        {h.expected_lift_pct ? (
+                          <span style={{ color: '#059669', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                            <TrendingUp size={11} /> +{h.expected_lift_pct}% retention
+                          </span>
+                        ) : <span />}
+                        <span
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            alert(`[AI CAMPAIGN TEMPLATE]\n\nSubject: ${h.title}\n\nRecommended Channel: Email & Push Notification\nTarget Audience: ${h.driver} Segment\n\nTemplate:\n"Hi there, we noticed your ${h.driver} has changed. To help you get more value, we've unlocked a special ${h.test || 'offer'} just for you!"`);
+                          }}
+                          style={{ fontWeight: 700, color: '#4f46e5', cursor: 'pointer' }}
+                        >
+                          Campaign template
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div style={{ padding: '0.9rem 1rem', background: '#ffffff', borderRadius: '10px', border: '1px dashed #cbd5e1', fontSize: '0.78rem', color: '#64748b' }}>
+                No automated hypotheses generated yet — open the Action Playbook or run A/B hypothesis generation.
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 5. 5-Step Action Plan */}
+        <div style={{ paddingTop: '1rem' }}>
+          <ActionPlanSection
+            prioritySegmentName={prioritySegmentName}
+            priorityRiskCount={priorityRiskCount}
+            s={s}
+            potentialSaved={potentialSaved}
+            confidence={confidence}
+            driftStatus={driftStatus}
+            onNavigate={onNavigate}
+          />
+        </div>
+
+        {/* 6. Lifecycle Strip + Products / Glossary */}
+        <div style={{ padding: '0 1.5rem 1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div style={{ background: '#f8fafc', padding: '1rem 1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.75rem' }}>
+              <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <Activity size={15} color="#0891b2" /> Customer Lifecycle Stages
+              </div>
+              {(s?.lifecycle_stages?.['New'] || 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowOnboardingList(true)}
+                  style={{
+                    background: '#0891b2',
+                    color: '#fff',
+                    border: 'none',
+                    padding: '0.36rem 0.75rem',
+                    borderRadius: '7px',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  View Onboarding List
+                </button>
+              )}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.65rem' }}>
+              {Object.entries(s?.lifecycle_stages || {}).map(([stage, count]) => (
+                <div
+                  key={stage}
+                  style={{
+                    background: '#ffffff',
+                    padding: '0.75rem 0.9rem',
+                    borderRadius: '10px',
+                    border: '1px solid #e2e8f0'
+                  }}
+                >
+                  <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600 }}>{stage}</div>
+                  <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>{count.toLocaleString()}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: s?.product_mix?.overall?.length ? 'repeat(auto-fit, minmax(300px, 1fr))' : '1fr', gap: '1rem' }}>
+            {s?.product_mix?.overall && s.product_mix.overall.length > 0 && (
+              <div style={{ background: '#f8fafc', padding: '1rem 1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+                <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#0f172a', marginBottom: '0.65rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <Briefcase size={15} color="#d97706" /> Top Products Correlated with Churn
+                </div>
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#64748b' }}>
+                        <th style={{ padding: '0.45rem 0', fontWeight: 700 }}>Product</th>
+                        <th style={{ padding: '0.45rem 0', fontWeight: 700 }}>Orders</th>
+                        <th style={{ padding: '0.45rem 0', fontWeight: 700 }}>Risk Signal</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {s.product_mix.overall.slice(0, 4).map((p, i) => (
+                        <tr key={i} style={{ borderBottom: i < 3 ? '1px solid #f1f5f9' : 'none' }}>
+                          <td style={{ padding: '0.5rem 0', fontWeight: 600, color: '#0f172a', maxWidth: '180px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={p.product}>{p.product}</td>
+                          <td style={{ padding: '0.5rem 0', fontWeight: 600, color: '#475569', fontVariantNumeric: 'tabular-nums' }}>{p.count}</td>
+                          <td style={{ padding: '0.5rem 0' }}>
+                            <span style={{
+                              padding: '0.18rem 0.45rem',
+                              borderRadius: '6px',
+                              fontSize: '0.69rem',
+                              fontWeight: 700,
+                              background: p.risk_level === 'High' ? 'rgba(244,63,94,0.1)' : p.risk_level === 'Low' ? 'rgba(16,185,129,0.1)' : 'rgba(99,102,241,0.1)',
+                              color: p.risk_level === 'High' ? '#e11d48' : p.risk_level === 'Low' ? '#059669' : '#4f46e5'
+                            }}>
+                              {p.risk_insight}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            <div style={{ background: '#f8fafc', padding: '1rem 1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.65rem' }}>
+                <Lightbulb size={15} color="#4f46e5" />
+                <span style={{ fontWeight: 800, fontSize: '0.92rem', color: '#0f172a' }}>Metric Reference</span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.5rem' }}>
+                {[
+                  { term: 'Churn Risk', def: 'Probability a customer stops transacting soon.' },
+                  { term: 'Revenue at Risk', def: 'Projected loss if flagged customers churn.' },
+                  { term: 'Recoverable Revenue', def: 'Estimated savings from targeted outreach.' },
+                  { term: 'ROC-AUC', def: 'Model discrimination score (above 75% is strong).' }
+                ].map((g, i) => (
+                  <div key={i} style={{ fontSize: '0.74rem', lineHeight: 1.4, background: '#ffffff', borderRadius: '8px', padding: '0.5rem 0.65rem', border: '1px solid #e2e8f0' }}>
+                    <strong style={{ color: '#4338ca' }}>{g.term}:</strong>{' '}
+                    <span style={{ color: '#475569' }}>{g.def}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div style={{ padding: '0.75rem 1.5rem', background: '#f8fafc', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.72rem', color: '#64748b', fontWeight: 600 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+            <Info size={13} />
+            Updated {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </span>
+          <span style={{ color: '#059669', background: 'rgba(16,185,129,0.09)', padding: '0.2rem 0.6rem', borderRadius: '999px' }}>
+            ROC-AUC {formatMetricPct(s?.metrics?.roc_auc)} {s?.metrics?.roc_auc === undefined ? '(awaiting model)' : (() => {
+              const aucDiff = ((s.metrics.roc_auc / 0.68 - 1) * 100);
+              return aucDiff >= 0
+                ? `(+${aucDiff.toFixed(1)}% vs baseline)`
+                : `(${aucDiff.toFixed(1)}% vs baseline)`;
+            })()}
+          </span>
+          <span>FinSight AI · v3.2.0</span>
         </div>
       </motion.div>
 

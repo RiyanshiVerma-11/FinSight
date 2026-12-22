@@ -2,85 +2,98 @@ import React from 'react';
 import { LayoutDashboard, ShieldCheck, AlertTriangle, FileText } from 'lucide-react';
 
 export default function ExecutiveHeader({ totalUsers, s, onExportAll }) {
+  const auc = s?.metrics?.roc_auc;
+  const aucColor = auc > 0.75 ? '#34d399' : auc > 0.60 ? '#fbbf24' : '#fb7185';
+  const aucBg = auc > 0.75 ? 'rgba(16,185,129,0.14)' : auc > 0.60 ? 'rgba(245,158,11,0.14)' : 'rgba(244,63,94,0.14)';
+  const aucBorder = auc > 0.75 ? 'rgba(52,211,153,0.3)' : auc > 0.60 ? 'rgba(251,191,36,0.3)' : 'rgba(251,113,133,0.3)';
+  const aucLabel = auc > 0.75 ? 'High Confidence' : auc > 0.60 ? 'Moderate Confidence' : 'Low Confidence';
+
   return (
-    <div className="exec-header" style={{ 
-      padding: '2rem 2.5rem', 
-      display: 'flex', 
-      justifyContent: 'space-between', 
-      alignItems: 'center', 
-      background: 'linear-gradient(135deg, #0f172a, #1e293b)',
-      borderBottom: '1px solid rgba(255,255,255,0.1)' 
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-        <div style={{ 
-          background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', 
-          width: 54, 
-          height: 54, 
-          borderRadius: '16px', 
-          display: 'flex', 
-          alignItems: 'center', 
-          justifyContent: 'center',
-          boxShadow: '0 10px 25px rgba(99, 102, 241, 0.2)',
-          color: '#fff'
-        }}>
-          <LayoutDashboard size={28} />
+    <div
+      className="exec-header"
+      style={{
+        padding: '1rem 1.5rem',
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: '1rem',
+        flexWrap: 'wrap',
+        background: 'linear-gradient(125deg, #0f172a 0%, #1e293b 100%)',
+        borderBottom: '1px solid rgba(255,255,255,0.08)'
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', minWidth: 0 }}>
+        <div
+          style={{
+            background: 'linear-gradient(135deg, #4f46e5, #7c3aed)',
+            width: 40,
+            height: 40,
+            borderRadius: '11px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: '#fff',
+            flexShrink: 0
+          }}
+        >
+          <LayoutDashboard size={20} />
         </div>
-        <div>
-          <h1 style={{ fontSize: '2rem', fontWeight: 900, letterSpacing: '-0.04em', margin: 0, color: '#ffffff' }}>
+        <div style={{ minWidth: 0 }}>
+          <h1 style={{ fontSize: '1.3rem', fontWeight: 800, letterSpacing: '-0.025em', margin: 0, color: '#ffffff', lineHeight: 1.2 }}>
             Executive Intelligence Dashboard
           </h1>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.9rem', color: 'rgba(255,255,255,0.6)', fontWeight: 600, marginTop: '0.2rem' }}>
-            <span style={{ color: '#10b981', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-              <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#10b981' }} />
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.55rem', fontSize: '0.78rem', color: 'rgba(255,255,255,0.7)', fontWeight: 600, marginTop: '0.25rem' }}>
+            <span style={{ color: '#34d399', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+              <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#34d399' }} />
               Live System Active
             </span>
-            <span style={{ color: 'rgba(255,255,255,0.4)' }}>•</span>
-            <span style={{ color: '#ffffff', opacity: 0.9 }}>{`${(totalUsers || 0).toLocaleString()} High-Value Profiles Analyzed`}</span>
-            {s?.metrics?.roc_auc ? (
-              <span style={{ 
-                fontSize: '0.65rem', 
-                fontWeight: 900, 
-                color: s.metrics.roc_auc > 0.75 ? '#10b981' : s.metrics.roc_auc > 0.60 ? '#f59e0b' : '#f43f5e', 
-                background: s.metrics.roc_auc > 0.75 ? 'rgba(16,185,129,0.1)' : s.metrics.roc_auc > 0.60 ? 'rgba(245,158,11,0.1)' : 'rgba(244,63,94,0.1)', 
-                padding: '0.2rem 0.6rem', 
-                borderRadius: '20px', 
-                border: `1px solid ${s.metrics.roc_auc > 0.75 ? 'rgba(16,185,129,0.2)' : s.metrics.roc_auc > 0.60 ? 'rgba(245,158,11,0.2)' : 'rgba(244,63,94,0.2)'}`,
-                display: 'flex', 
-                alignItems: 'center', 
-                gap: '0.3rem'
-              }}>
-                {s.metrics.roc_auc > 0.75 ? <ShieldCheck size={10} /> : <AlertTriangle size={10} />}
-                {`${s.metrics.roc_auc > 0.75 ? 'High Confidence' : s.metrics.roc_auc > 0.60 ? 'Moderate Confidence' : 'Low Confidence'} (AUC: ${(s.metrics.roc_auc * 100).toFixed(1)}%)`}
+            <span style={{ color: 'rgba(255,255,255,0.35)' }}>•</span>
+            <span style={{ color: 'rgba(255,255,255,0.9)' }}>{`${(totalUsers || 0).toLocaleString()} Profiles Analyzed`}</span>
+            {auc ? (
+              <span
+                style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  color: aucColor,
+                  background: aucBg,
+                  padding: '0.16rem 0.55rem',
+                  borderRadius: '999px',
+                  border: `1px solid ${aucBorder}`,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.3rem'
+                }}
+              >
+                {auc > 0.75 ? <ShieldCheck size={11} /> : <AlertTriangle size={11} />}
+                {`${aucLabel} (AUC: ${(auc * 100).toFixed(1)}%)`}
               </span>
             ) : null}
           </div>
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: '1rem' }}>
-        <button 
-          onClick={onExportAll}
-          className="btn-export-premium"
-          style={{
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: '0.75rem',
-            background: '#f8fafc', 
-            color: '#0f172a', 
-            border: '1px solid #e2e8f0',
-            padding: '0.85rem 1.75rem', 
-            borderRadius: '14px', 
-            fontWeight: 800,
-            cursor: 'pointer', 
-            fontSize: '0.9rem', 
-            transition: 'all 0.2s',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.02)'
-          }}
-        >
-          <FileText size={18} color="#6366f1" />
-          Generate Board Briefing
-        </button>
-      </div>
+      <button
+        onClick={onExportAll}
+        className="btn-export-premium"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '0.5rem',
+          background: '#ffffff',
+          color: '#0f172a',
+          border: '1px solid #e2e8f0',
+          padding: '0.55rem 1.05rem',
+          borderRadius: '10px',
+          fontWeight: 700,
+          cursor: 'pointer',
+          fontSize: '0.8rem',
+          transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+          whiteSpace: 'nowrap'
+        }}
+      >
+        <FileText size={15} color="#4f46e5" />
+        Generate Board Briefing
+      </button>
     </div>
   );
 }

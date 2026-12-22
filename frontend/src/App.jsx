@@ -67,6 +67,7 @@ function App() {
       loading={loading}
       error={error}
       isSyncingLive={isSyncingLive}
+      isUploaded={Boolean(uploadedData)}
       datasets={datasets}
       selectedDataset={selectedDataset}
       onDatasetChange={handleDatasetChange}

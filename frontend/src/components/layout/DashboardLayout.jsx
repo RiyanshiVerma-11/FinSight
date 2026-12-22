@@ -31,7 +31,7 @@ const NAV_ITEMS = [
 ];
 
 export default function DashboardLayout({
-  data, loading, error, isSyncingLive, datasets, selectedDataset, onDatasetChange,
+  data, loading, error, isSyncingLive, isUploaded, datasets, selectedDataset, onDatasetChange,
   onFileUpload, uploading, fetchDemoData,
   llmHypotheses, fetchLlmHypothesesMutation, llmLoading,
   onShowLanding
@@ -40,7 +40,7 @@ export default function DashboardLayout({
   const [activeTab, setActiveTab] = useState('executive');
   const [globalSimResult, setGlobalSimResult] = useState(null);
   const [showGuide, setShowGuide] = useState(false);
-  const [showInsightBanner, setShowInsightBanner] = useState(true);
+  const [showInsightBanner, setShowInsightBanner] = useState(false);
 
   const fetchLlmHypotheses = async () => {
     try {
@@ -146,10 +146,17 @@ export default function DashboardLayout({
 
         {/* Dataset Status Badge */}
         {data && (
-          <div className="sidebar-dataset-badge" title={selectedDataset || 'Uploaded File'}>
+          <div
+            className="sidebar-dataset-badge"
+            title={selectedDataset || (isUploaded ? 'Custom File Upload' : `${(s?.domain || 'UPI').toUpperCase()} Demo Dataset`)}
+          >
             <div className="status-dot-pulse" />
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {selectedDataset ? selectedDataset : 'Custom File Upload'}
+              {selectedDataset
+                ? selectedDataset
+                : isUploaded
+                  ? 'Custom File Upload'
+                  : `${(s?.domain || 'UPI').toUpperCase()} Demo Dataset`}
             </span>
           </div>
         )}
@@ -228,8 +235,16 @@ export default function DashboardLayout({
               <Upload size={17} />{uploading ? 'Processing…' : 'Upload'}
               <input type="file" hidden onChange={onFileUpload} accept=".csv,.xlsx" />
             </label>
-            <button className="btn-outline" onClick={fetchDemoData}>
-              <Database size={17} /> Demo Data
+            <button
+              className="btn-outline"
+              onClick={() => setShowInsightBanner(v => !v)}
+              title="Toggle plain-English walkthrough"
+              style={{ padding: '0.45rem 0.7rem', fontSize: '0.8rem' }}
+            >
+              <Info size={15} /> {showInsightBanner ? 'Hide Guide' : 'Guide'}
+            </button>
+            <button className="btn-outline" onClick={fetchDemoData} style={{ padding: '0.45rem 0.75rem', fontSize: '0.8rem' }}>
+              <Database size={15} /> Demo Data
             </button>
             {data && (
               <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -272,9 +287,9 @@ export default function DashboardLayout({
           })()}
 
           {data?.summary?.is_synthetic_demo && (
-            <div style={{ margin: '0 0 1rem 0', padding: '0.85rem 1rem', borderRadius: '0.75rem', border: '1px solid rgba(245,158,11,0.35)', background: 'rgba(245,158,11,0.08)', color: '#92400e', fontSize: '0.82rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <AlertTriangle size={16} />
-              <span>Running on fallback synthetic demo data. Upload/select a real dataset to view production metrics.</span>
+            <div style={{ margin: '0 0 0.75rem 0', padding: '0.5rem 0.85rem', borderRadius: '0.6rem', border: '1px solid rgba(217,119,6,0.28)', background: 'rgba(245,158,11,0.07)', color: '#92400e', fontSize: '0.76rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+              <span>Previewing synthetic demo data — upload or select a real dataset for production metrics.</span>
             </div>
           )}
 
