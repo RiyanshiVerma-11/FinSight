@@ -184,7 +184,12 @@ export default function DashboardLayout({
   return (
     <div className="sidebar-app-layout">
       <a href="#main-content" className="skip-link">Skip to main content</a>
-      <ShapModal userId={shapUser} onClose={() => setShapUser(null)} />
+      <ShapModal
+        userId={shapUser}
+        fallbackUser={(data?.users || []).find((u) => String(u.user_id) === String(shapUser))}
+        topDrivers={s?.top_drivers}
+        onClose={() => setShapUser(null)}
+      />
       <ModelIntelligenceGuide isOpen={showGuide} onClose={() => setShowGuide(false)} />
       <DatasetDrawer
         isOpen={showDatasetDrawer}

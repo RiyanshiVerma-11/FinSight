@@ -14,8 +14,10 @@ router = APIRouter()
 @router.get("/user-shap/{user_id}", response_model=UserShapResponse)
 async def get_user_shap(user_id: str):
     if not state._engine_cache:
+        await get_default_data()
+    if not state._engine_cache:
         logger.warning("⚠️ Engine cache is empty (likely due to restart).")
-        raise HTTPException(status_code=503, detail="Server restarted. Please re-select or re-upload the dataset to activate SHAP explainer.")
+        raise HTTPException(status_code=503, detail="Server warming up. Please try again in a moment.")
         
     active_key = state.get_active_key()
     if active_key and active_key in state._engine_cache:

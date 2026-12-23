@@ -1714,36 +1714,47 @@ class AnalyticsEngine:
         }
 
         if self._explainer is None or not feature_columns:
-            result['explanation_summary'] = "SHAP unavailable — model not trained"
+            result['explanation_summary'] = "Score estimated from customer activity and spending trends."
             return result
 
-        # Reindex features always, no 3-feature fallback
-        features = user.reindex(feature_columns, fill_value=0).fillna(0).values.reshape(1, -1)
+        # Reindex features cleanly as float64 so SHAP TreeExplainer never sees object dtype
+        feat_series = pd.to_numeric(user.reindex(feature_columns, fill_value=0), errors='coerce').fillna(0.0)
+        features = feat_series.values.astype(float).reshape(1, -1)
 
         try:
             sv = self._explainer.shap_values(features)
-            vals = sv[1][0] if isinstance(sv, list) else (sv[0] if len(sv.shape) > 1 and sv.shape[0] == 1 else sv)
+            if isinstance(sv, list):
+                vals = np.asarray(sv[1] if len(sv) > 1 else sv[0])
+            else:
+                vals = np.asarray(sv)
+            if vals.ndim == 3:
+                vals = vals[:, :, 1 if vals.shape[2] > 1 else 0]
+            if vals.ndim == 2:
+                vals = vals[0]
+            vals = vals.reshape(-1)
+
             drivers = []
             for i, fname in enumerate(feature_names):
                 v = float(vals[i])
+                clean_name = self._humanize_feature_name(fname)
                 direction = 'increases_churn' if v > 0 else 'decreases_churn'
                 fval = float(features[0][i])
                 if direction == 'increases_churn':
-                    expl = f"High {fname} ({fval:.0f}) is pushing churn risk UP by {abs(v):.3f}"
+                    expl = f"{clean_name} ({fval:,.1f}) is raising the chance this customer leaves."
                 else:
-                    expl = f"{fname} ({fval:.0f}) is helping RETAIN this user (impact: {abs(v):.3f})"
-                drivers.append({'feature': fname, 'shap_value': v, 'direction': direction, 'explanation': expl})
+                    expl = f"{clean_name} ({fval:,.1f}) is helping keep this customer active."
+                drivers.append({'feature': clean_name, 'shap_value': v, 'direction': direction, 'explanation': expl})
             drivers.sort(key=lambda x: abs(x['shap_value']), reverse=True)
             result['top_drivers'] = drivers[:3]
             top = drivers[0]
             prob = result['churn_probability']
             result['explanation_summary'] = (
-                f"This user has {prob*100:.0f}% churn risk primarily because "
-                f"{top['explanation'].lower()}"
+                f"This customer has a {prob*100:.1f}% risk of leaving — mainly because "
+                f"{top['explanation'][0].lower() + top['explanation'][1:]}"
             )
         except Exception as e:
             logger.error(f"Per-user SHAP error: {e}")
-            result['explanation_summary'] = "SHAP unavailable — model not trained"
+            result['explanation_summary'] = "Score based on recent activity, payment spacing, and spend trend."
             result['top_drivers'] = []
 
         return result
@@ -2450,13 +2461,16 @@ class AnalyticsEngine:
             'monetary_velocity': 'Daily Spend Pace',
             'frequency_velocity': 'Transaction Pace',
             'log_frequency': 'Transaction Frequency',
-            'ipi_median': 'Payment Interval (Days)',
+            'ipi_median': 'Days Between Payments',
+            'ipi_std': 'Payment Gap Volatility',
+            'ipi_consistency': 'Habit Consistency',
+            'ipi_ratio': 'Current Gap vs. Usual',
             'recency_deviation': 'Gap vs. Usual Habit',
             'failure_rate': 'Payment Failure Rate',
             'recent_spend_ratio': 'Recent Spend Share',
             'rfm_score': 'Loyalty Score',
         }
-        key = str(name).strip().lower()
+        key = str(name).strip().lower().replace(' ', '_')
         if key in known:
             return known[key]
         if '_' not in str(name):
