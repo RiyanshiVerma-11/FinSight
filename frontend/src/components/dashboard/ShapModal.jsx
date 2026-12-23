@@ -20,7 +20,12 @@ export default function ShapModal({ userId, onClose }) {
       .then(r => setData(r.data))
       .catch(() => setData(null))
       .finally(() => setLoading(false));
-  }, [userId]);
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [userId, onClose]);
 
   if (!userId) return null;
 
@@ -28,20 +33,20 @@ export default function ShapModal({ userId, onClose }) {
     <AnimatePresence>
       <motion.div className="modal-overlay" onClick={onClose}
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-        <motion.div className="modal-content" onClick={e => e.stopPropagation()}
+        <motion.div className="modal-content" role="dialog" aria-modal="true" aria-labelledby="shap-modal-title" onClick={e => e.stopPropagation()}
           initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}>
           
-          <button className="modal-close" onClick={onClose}><X size={20} /></button>
+          <button type="button" className="modal-close" aria-label="Close SHAP explainability dialog" onClick={onClose}><X size={20} /></button>
           
           <div className="modal-header">
-            <Brain size={24} style={{ color: '#8b5cf6' }} />
-            <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>SHAP Explainability — {userId}</h3>
+            <Brain size={24} style={{ color: '#6d28d9' }} aria-hidden="true" />
+            <h3 id="shap-modal-title" style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>SHAP Explainability — {userId}</h3>
           </div>
 
           {loading ? (
-            <div style={{ textAlign: 'center', padding: '2rem', color: '#94a3b8' }}>Analyzing user...</div>
+            <div style={{ textAlign: 'center', padding: '2rem', color: '#596579' }}>Analyzing user...</div>
           ) : !data ? (
-            <div style={{ textAlign: 'center', padding: '2rem', color: '#f43f5e' }}>User not found</div>
+            <div style={{ textAlign: 'center', padding: '2rem', color: '#be123c' }}>User not found</div>
           ) : (
             <>
               {/* Summary stats */}

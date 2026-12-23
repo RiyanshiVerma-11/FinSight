@@ -147,19 +147,26 @@ export default function DashboardLayout({
 
   return (
     <div className="sidebar-app-layout">
+      <a href="#main-content" className="skip-link">Skip to main content</a>
       <ShapModal userId={shapUser} onClose={() => setShapUser(null)} />
       <ModelIntelligenceGuide isOpen={showGuide} onClose={() => setShowGuide(false)} />
 
       {/* ───────── Sidebar ───────── */}
-      <aside className="sidebar-container">
+      <aside className="sidebar-container" aria-label="Sidebar">
         {/* Brand Logo */}
-        <div className="sidebar-brand" style={{ cursor: 'pointer' }} onClick={onShowLanding}>
-          <Activity size={28} strokeWidth={2.5} color="#6366f1" />
+        <button
+          type="button"
+          className="sidebar-brand"
+          style={{ cursor: 'pointer', background: 'transparent', border: 'none', borderBottom: '1px solid var(--border-light)', width: '100%', textAlign: 'left' }}
+          onClick={onShowLanding}
+          aria-label="Go to FinSight landing page"
+        >
+          <Activity size={24} strokeWidth={2.5} color="#4f46e5" aria-hidden="true" />
           <div className="brand-text-group">
             <span className="brand-title">Fin<span className="logo-gradient">Sight</span></span>
             <span className="version-badge">{APP_VERSION}</span>
           </div>
-        </div>
+        </button>
 
         {/* Dataset Status Badge */}
         {data && (
@@ -182,18 +189,20 @@ export default function DashboardLayout({
         <div className="sidebar-section-title">Navigation Menu</div>
 
         {/* Nav Items */}
-        <nav className="sidebar-nav-list">
+        <nav className="sidebar-nav-list" aria-label="Primary navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
               <button
+                type="button"
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
+                aria-current={isActive ? 'page' : undefined}
                 className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
               >
-                <div className={`nav-icon-box ${isActive ? 'active' : ''}`}>
-                  <Icon size={18} />
+                <div className={`nav-icon-box ${isActive ? 'active' : ''}`} aria-hidden="true">
+                  <Icon size={17} />
                 </div>
                 <div className="nav-text-group">
                   <span className="nav-title">{item.label}</span>
@@ -366,7 +375,7 @@ export default function DashboardLayout({
         </header>
 
         {/* Content Body */}
-        <main className="content-body">
+        <main id="main-content" className="content-body" tabIndex={-1}>
           {error && !data && (
             <div style={{ margin: '2rem auto', maxWidth: '600px', padding: '2rem', background: 'rgba(244,63,94,0.05)', border: '1px solid #f43f5e', borderRadius: '1rem', textAlign: 'center' }}>
               <AlertTriangle size={48} color="#f43f5e" style={{ marginBottom: '1rem' }} />

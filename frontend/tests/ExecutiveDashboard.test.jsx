@@ -122,7 +122,7 @@ describe('ExecutiveDashboard', () => {
   });
 
   it('opens segment detail panel when clicking a simple 1-word label', () => {
-    fireEvent.click(screen.getByRole('button', { name: /Slowing/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /Slowing/i })[0]);
     expect(screen.getByRole('region', { name: /Slowing segment details/i })).toBeInTheDocument();
     expect(screen.getByText(/Who they are:/i)).toBeInTheDocument();
     expect(screen.getByText(/What to do:/i)).toBeInTheDocument();

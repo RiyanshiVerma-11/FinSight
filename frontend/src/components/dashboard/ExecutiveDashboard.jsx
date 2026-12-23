@@ -1,13 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, AreaChart, Area
 } from 'recharts';
 import {
-  Users, TrendingUp, TrendingDown, Target, Zap, X,
-  Briefcase, Activity, Lightbulb, Brain, Info, ShieldCheck,
-  Filter, Send, Sparkles, ArrowRight
+  TrendingUp, X, ArrowRight, Brain, Info, ShieldCheck, Send
 } from 'lucide-react';
 import { COLORS, CHART_COLORS, PERSONA_DEFINITIONS, APP_VERSION } from '../../utils/constants';
 import {
@@ -24,13 +22,13 @@ const CustomTooltip = ({ active, payload, label }) => {
   return (
     <div style={{
       background: '#ffffff',
-      border: '1px solid #e2e8f0',
+      border: '1px solid #cbd5e1',
       padding: '10px 12px',
-      borderRadius: '10px',
-      boxShadow: '0 8px 24px rgba(15,23,42,0.1)'
+      borderRadius: '8px',
+      boxShadow: '0 8px 24px rgba(15,23,42,0.12)'
     }}>
       {label && (
-        <p style={{ color: '#64748b', fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>
+        <p style={{ color: '#475569', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>
           {label}
         </p>
       )}
@@ -46,7 +44,7 @@ const CustomTooltip = ({ active, payload, label }) => {
         const displayName = entry.payload?.displayLabel || entry.name;
         return (
           <div key={index} style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: entry.color || entry.fill }} />
+            <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: entry.color || entry.fill }} />
             <span style={{ color: '#0f172a', fontSize: '12px', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
               {displayName}: {valStr}
             </span>
@@ -57,10 +55,11 @@ const CustomTooltip = ({ active, payload, label }) => {
   );
 };
 
+// WCAG AA compliant badge colors (>= 5:1 text contrast)
 const statusBadgeStyle = (status) => {
-  if (status === 'CRITICAL') return { bg: 'rgba(225,29,72,0.1)', color: '#e11d48', border: 'rgba(225,29,72,0.22)' };
-  if (status === 'WARNING') return { bg: 'rgba(217,119,6,0.12)', color: '#b45309', border: 'rgba(217,119,6,0.25)' };
-  return { bg: 'rgba(5,150,105,0.1)', color: '#059669', border: 'rgba(5,150,105,0.22)' };
+  if (status === 'CRITICAL') return { bg: 'rgba(190,18,60,0.09)', color: '#be123c' };
+  if (status === 'WARNING') return { bg: 'rgba(180,83,9,0.1)', color: '#b45309' };
+  return { bg: 'rgba(4,120,87,0.09)', color: '#047857' };
 };
 
 export default function ExecutiveDashboard({
@@ -79,6 +78,18 @@ export default function ExecutiveDashboard({
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+
+  // Close open modals on Escape
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (selectedHypothesis) setSelectedHypothesis(null);
+        else if (showOnboardingList) setShowOnboardingList(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedHypothesis, showOnboardingList]);
 
   const s = data?.summary || {};
   const segChurn = useMemo(() => s?.segment_churn || [], [s?.segment_churn]);
@@ -111,14 +122,13 @@ export default function ExecutiveDashboard({
   const driftStatus = s?.metrics?.drift?.status || 'STABLE';
   const confidence = s?.data_health?.score || 0;
 
-  // Enrich segments with friendly labels, revenue share, and dynamic low-risk note
   const enrichedSegments = useMemo(() => {
     const bySegRev = {};
     (s?.revenue_at_risk?.by_segment || []).forEach((item) => {
       bySegRev[item.segment] = item;
     });
 
-    const list = segChurn.map((seg, i) => {
+    return segChurn.map((seg, i) => {
       const display = getSegmentDisplay(seg.segment, seg, baselineChurnRate);
       const revInfo = bySegRev[seg.segment];
       const segRevAtRisk = Number(seg.total_revenue_at_risk ?? seg.revenue_at_risk ?? revInfo?.revenue_at_risk ?? 0);
@@ -133,7 +143,6 @@ export default function ExecutiveDashboard({
         high_risk_count: highRiskUsers,
       };
     });
-    return list;
   }, [segChurn, s?.revenue_at_risk?.by_segment, baselineChurnRate]);
 
   const segmentsByRevenue = useMemo(
@@ -152,7 +161,6 @@ export default function ExecutiveDashboard({
     return Math.round(((segmentsByRevenue[0].total_revenue_at_risk + segmentsByRevenue[1].total_revenue_at_risk) / total) * 100);
   }, [segmentsByRevenue]);
 
-  // Dynamic priority segment (prioritize highest revenue-at-risk segment or Onboarding if large)
   const topRiskSeg = segmentsByChurn[0];
   const isOnboardingPriority = s?.metrics?.onboarding_risk_users > (totalUsers * 0.15);
   const prioritySegmentName = isOnboardingPriority ? 'New' : (segmentsByRevenue[0]?.segment || topRiskSeg?.segment || 'At Risk');
@@ -161,7 +169,6 @@ export default function ExecutiveDashboard({
     ? (s?.metrics?.onboarding_risk_users || 0)
     : (segmentsByRevenue[0]?.high_risk_count || topRiskSeg?.high_risk_count || s?.metrics?.total_high_risk_users || 0);
 
-  // Intervention ROI computed from backend intervention_cost
   const { nudgeCostTotal, roiMultiple, netProtected } = useMemo(() => {
     const users = data?.users || [];
     const flagged = users.filter((u) => (u.churn_probability || 0) >= thresholds.high);
@@ -176,7 +183,6 @@ export default function ExecutiveDashboard({
     return { nudgeCostTotal: 0, roiMultiple: null, netProtected: potentialSaved };
   }, [data?.users, thresholds.high, potentialSaved]);
 
-  // Priority Accounts to Save Today (respects segment cross-filter!)
   const priorityAccounts = useMemo(() => {
     const users = data?.users || [];
     const scoped = selectedSegment ? users.filter((u) => u.segment === selectedSegment) : users;
@@ -196,755 +202,736 @@ export default function ExecutiveDashboard({
   const selectedSegObj = selectedSegment ? enrichedSegments.find((x) => x.segment === selectedSegment) : null;
 
   return (
-    <div className="executive-view-wrapper" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <motion.div
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2 }}
-        style={{
-          width: '100%',
-          background: '#ffffff',
-          borderRadius: '16px',
-          border: '1px solid #e2e8f0',
-          overflow: 'hidden',
-          boxShadow: '0 8px 28px rgba(15, 23, 42, 0.05)'
-        }}
-      >
-        <ExecutiveHeader totalUsers={totalUsers} s={s} onExportAll={onExportAll} />
+    <div className="executive-open-canvas" style={{ width: '100%' }}>
+      <ExecutiveHeader totalUsers={totalUsers} s={s} onExportAll={onExportAll} />
 
-        {/* Expandable Segment Detail Panel (shows on clicking Top / Regular / Growing / Slowing / Fading / Inactive) */}
-        <AnimatePresence>
-          {selectedSegment && selectedSegObj && (() => {
-            const def = PERSONA_DEFINITIONS[selectedSegment] || {};
-            const whoText = def[domain] || def.description || selectedSegObj.tagline;
-            const actionText = def.whatToDo || 'Run targeted retention outreach for flagged accounts.';
-            const badge = statusBadgeStyle(selectedSegObj.status);
-            const segDrivers = (selectedSegObj.top_drivers || []).slice(0, 3);
-            return (
-              <motion.div
-                key={selectedSegment}
-                initial={{ opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.16 }}
-                role="region"
-                aria-label={`${selectedSegObj.displayLabel} segment details`}
-                style={{
-                  margin: '0.9rem 1.5rem 0',
-                  padding: '0.95rem 1.15rem',
-                  borderRadius: '12px',
-                  background: '#f8fafc',
-                  border: `1.5px solid ${selectedSegObj.color}55`,
-                  borderLeft: `5px solid ${selectedSegObj.color}`,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.7rem'
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.6rem' }}>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem' }}>
-                      <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>{selectedSegObj.displayLabel}</span>
-                      <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600 }}>({selectedSegObj.segment})</span>
-                      <span style={{ fontSize: '0.66rem', fontWeight: 700, padding: '0.13rem 0.48rem', borderRadius: '999px', background: badge.bg, color: badge.color, border: `1px solid ${badge.border}` }}>
-                        {selectedSegObj.riskNote || selectedSegObj.status || 'OK'}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: '0.78rem', color: '#334155', marginTop: '0.25rem', lineHeight: 1.45 }}>
-                      <strong style={{ color: '#0f172a' }}>Who they are:</strong> {whoText}
-                    </div>
+      {/* Expandable Segment Detail Band (splashed directly on canvas with left accent) */}
+      <AnimatePresence>
+        {selectedSegment && selectedSegObj && (() => {
+          const def = PERSONA_DEFINITIONS[selectedSegment] || {};
+          const whoText = def[domain] || def.description || selectedSegObj.tagline;
+          const actionText = def.whatToDo || 'Run targeted retention outreach for flagged accounts.';
+          const badge = statusBadgeStyle(selectedSegObj.status);
+          const segDrivers = (selectedSegObj.top_drivers || []).slice(0, 3);
+          return (
+            <motion.section
+              key={selectedSegment}
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.15 }}
+              role="region"
+              aria-label={`${selectedSegObj.displayLabel} segment details`}
+              style={{
+                padding: '1.15rem 0 1.15rem 1.15rem',
+                borderBottom: '1px solid #e2e8f0',
+                borderLeft: `4px solid ${selectedSegObj.color}`,
+                background: 'linear-gradient(90deg, #f8fafc 0%, #ffffff 75%)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.8rem'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>{selectedSegObj.displayLabel}</h2>
+                    <span style={{ fontSize: '0.78rem', color: '#596579', fontWeight: 600 }}>({selectedSegObj.segment})</span>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '0.14rem 0.55rem', borderRadius: '999px', background: badge.bg, color: badge.color }}>
+                      {selectedSegObj.riskNote || selectedSegObj.status || 'OK'}
+                    </span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  <p style={{ fontSize: '0.84rem', color: '#334155', margin: '0.3rem 0 0', lineHeight: 1.5, maxWidth: '72ch' }}>
+                    <strong style={{ color: '#0f172a' }}>Who they are:</strong> {whoText}
+                  </p>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => openDrawer({
+                      title: `Retention Campaign — ${selectedSegObj.displayLabel}`,
+                      audience: `${selectedSegObj.displayLabel} (${Number(selectedSegObj.count || 0).toLocaleString()} users)`,
+                      driver: segDrivers[0]?.feature || 'recent activity',
+                      estImpact: selectedSegObj.total_revenue_at_risk,
+                      action: actionText,
+                    })}
+                    style={{ fontSize: '0.78rem', fontWeight: 700, color: '#ffffff', background: '#4338ca', border: 'none', borderRadius: '7px', padding: '0.42rem 0.8rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                  >
+                    <Send size={13} aria-hidden="true" /> Draft Group Campaign
+                  </button>
+                  {onNavigate && (
                     <button
                       type="button"
-                      onClick={() => openDrawer({
-                        title: `Retention Campaign — ${selectedSegObj.displayLabel}`,
-                        audience: `${selectedSegObj.displayLabel} (${Number(selectedSegObj.count || 0).toLocaleString()} users)`,
-                        driver: segDrivers[0]?.feature || 'recent activity',
-                        estImpact: selectedSegObj.total_revenue_at_risk,
-                        action: actionText,
-                      })}
-                      style={{ fontSize: '0.72rem', fontWeight: 700, color: '#fff', background: '#4f46e5', border: 'none', borderRadius: '7px', padding: '0.32rem 0.7rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                      onClick={() => onNavigate('users', selectedSegment)}
+                      style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0f172a', background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '7px', padding: '0.4rem 0.78rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
                     >
-                      <Send size={11} /> Draft Group Campaign
+                      View Users <ArrowRight size={13} aria-hidden="true" />
                     </button>
-                    {onNavigate && (
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('users', selectedSegment)}
-                        style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0f172a', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '7px', padding: '0.32rem 0.68rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
-                      >
-                        View Users <ArrowRight size={12} />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedSegment(null)}
-                      style={{ fontSize: '0.72rem', fontWeight: 700, color: '#475569', background: '#e2e8f0', border: 'none', borderRadius: '7px', padding: '0.32rem 0.6rem', cursor: 'pointer' }}
-                    >
-                      Close ×
-                    </button>
-                  </div>
-                </div>
-
-                {/* Quick numeric breakdown */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))', gap: '0.5rem' }}>
-                  {[
-                    { k: 'Users', v: Number(selectedSegObj.count || 0).toLocaleString() },
-                    { k: 'Avg Spend', v: formatCurrency(selectedSegObj.avg_monetary) },
-                    { k: 'Avg Orders', v: selectedSegObj.avg_frequency ? Number(selectedSegObj.avg_frequency).toFixed(1) : '—' },
-                    { k: 'Churn Risk', v: `${((selectedSegObj.avg_churn || 0) * 100).toFixed(1)}%` },
-                    { k: 'Value at Risk', v: formatCurrency(selectedSegObj.total_revenue_at_risk) },
-                    { k: 'Nudge Cost/User', v: formatCurrency(selectedSegObj.intervention_cost) },
-                  ].map((stat) => (
-                    <div key={stat.k} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.42rem 0.6rem' }}>
-                      <div style={{ fontSize: '0.64rem', fontWeight: 600, color: '#64748b' }}>{stat.k}</div>
-                      <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>{stat.v}</div>
-                    </div>
-                  ))}
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', fontSize: '0.75rem' }}>
-                  <div style={{ color: '#0f172a', fontWeight: 600 }}>
-                    <strong style={{ color: selectedSegObj.color }}>What to do:</strong> {actionText}
-                  </div>
-                  {segDrivers.length > 0 && (
-                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem' }}>
-                      <span style={{ fontSize: '0.69rem', fontWeight: 700, color: '#64748b' }}>Top drivers:</span>
-                      {segDrivers.map((d, idx) => (
-                        <span key={idx} style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.14rem 0.48rem', borderRadius: '999px', background: d.direction === 'increases_churn' ? 'rgba(225,29,72,0.09)' : 'rgba(5,150,105,0.09)', color: d.direction === 'increases_churn' ? '#be123c' : '#047857' }}>
-                          {formatFeatureName(d.feature)}
-                        </span>
-                      ))}
-                    </div>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSegment(null)}
+                    aria-label="Close segment details"
+                    style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155', background: 'transparent', border: '1px solid #cbd5e1', borderRadius: '7px', padding: '0.4rem 0.65rem', cursor: 'pointer' }}
+                  >
+                    Close ×
+                  </button>
                 </div>
-              </motion.div>
-            );
-          })()}
-        </AnimatePresence>
-
-        {/* 1. Above-the-fold KPI Row (with target benchmark & ROI) */}
-        <MetricCards
-          totalUsers={totalUsers}
-          churnPct={churnPct}
-          revenueWeightedPct={revenueWeightedPct}
-          revAtRisk={revAtRisk}
-          potentialSaved={potentialSaved}
-          roiMultiple={roiMultiple}
-          nudgeCostTotal={nudgeCostTotal}
-          onNavigate={onNavigate}
-          domain={domain}
-        />
-
-        {/* 2. Primary Visuals Row: Forecast Chart + Executive Briefing & ROI */}
-        <div
-          className="exec-grid-main"
-          style={{
-            padding: '1.05rem 1.5rem 0',
-            display: 'grid',
-            gridTemplateColumns: 'minmax(0, 1.55fr) minmax(0, 1fr)',
-            gap: '0.95rem',
-            alignItems: 'stretch'
-          }}
-        >
-          {/* Forecast Chart */}
-          <div style={{ background: '#f8fafc', padding: '1rem 1.15rem', borderRadius: '13px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <div>
-                <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#0f172a', letterSpacing: '-0.015em' }}>Intervention Impact Forecast</div>
-                <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 500 }}>Projected 6-month churn rate — baseline vs. intervention</div>
               </div>
-              <div style={{ display: 'flex', gap: '0.8rem', fontSize: '0.71rem', fontWeight: 700 }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: '#e11d48' }}>
-                  <span style={{ width: 9, height: 9, borderRadius: '3px', background: '#f43f5e' }} /> Baseline
-                </span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: '#059669' }}>
-                  <span style={{ width: 9, height: 9, borderRadius: '3px', background: '#10b981' }} /> With FinSight
-                </span>
-              </div>
-            </div>
-            <div style={{ height: 210, flex: 1 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={forecastData} margin={{ top: 8, right: 10, left: -18, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorBaseline" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.22} />
-                      <stop offset="95%" stopColor="#f43f5e" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="colorOptimized" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.22} />
-                      <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 600, fill: '#64748b' }} dy={6} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#94a3b8' }} tickFormatter={(v) => `${v}%`} />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Area type="monotone" dataKey="baseline" stroke="#f43f5e" strokeWidth={2.5} fillOpacity={1} fill="url(#colorBaseline)" name="No Intervention" />
-                  <Area type="monotone" dataKey="risk" stroke="#10b981" strokeWidth={2.5} fillOpacity={1} fill="url(#colorOptimized)" name="With FinSight" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
 
-          {/* Executive Briefing & ROI Snapshot */}
-          <div style={{ background: 'linear-gradient(155deg, #0f172a 0%, #1e293b 100%)', padding: '1.15rem 1.2rem', borderRadius: '13px', color: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.8rem' }}>
+              <dl style={{ display: 'flex', flexWrap: 'wrap', gap: '1.75rem', margin: 0 }}>
+                {[
+                  { k: 'Users', v: Number(selectedSegObj.count || 0).toLocaleString() },
+                  { k: 'Avg Spend', v: formatCurrency(selectedSegObj.avg_monetary) },
+                  { k: 'Avg Orders', v: selectedSegObj.avg_frequency ? Number(selectedSegObj.avg_frequency).toFixed(1) : '—' },
+                  { k: 'Churn Risk', v: `${((selectedSegObj.avg_churn || 0) * 100).toFixed(1)}%` },
+                  { k: 'Value at Risk', v: formatCurrency(selectedSegObj.total_revenue_at_risk) },
+                  { k: 'Nudge Cost/User', v: formatCurrency(selectedSegObj.intervention_cost) },
+                ].map((stat) => (
+                  <div key={stat.k}>
+                    <dt style={{ fontSize: '0.72rem', fontWeight: 600, color: '#596579' }}>{stat.k}</dt>
+                    <dd style={{ margin: '0.1rem 0 0', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>{stat.v}</dd>
+                  </div>
+                ))}
+              </dl>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', fontSize: '0.82rem' }}>
+                <div style={{ color: '#0f172a', fontWeight: 500 }}>
+                  <strong style={{ color: '#0f172a' }}>What to do:</strong> {actionText}
+                </div>
+                {segDrivers.length > 0 && (
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
+                    <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#596579' }}>Top drivers:</span>
+                    {segDrivers.map((d, idx) => (
+                      <span key={idx} style={{ fontSize: '0.72rem', fontWeight: 700, padding: '0.16rem 0.52rem', borderRadius: '999px', background: d.direction === 'increases_churn' ? 'rgba(190,18,60,0.09)' : 'rgba(4,120,87,0.09)', color: d.direction === 'increases_churn' ? '#be123c' : '#047857' }}>
+                        {formatFeatureName(d.feature)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </motion.section>
+          );
+        })()}
+      </AnimatePresence>
+
+      {/* 1. Open 4-Column KPI Strip */}
+      <MetricCards
+        totalUsers={totalUsers}
+        churnPct={churnPct}
+        revenueWeightedPct={revenueWeightedPct}
+        revAtRisk={revAtRisk}
+        potentialSaved={potentialSaved}
+        roiMultiple={roiMultiple}
+        nudgeCostTotal={nudgeCostTotal}
+        onNavigate={onNavigate}
+        domain={domain}
+      />
+
+      {/* 2. Open 2-Column Forecast & Executive Briefing */}
+      <section className="open-split-2" aria-label="Forecast and briefing">
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.85rem', gap: '0.75rem', flexWrap: 'wrap' }}>
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem' }}>
-                <span style={{ fontWeight: 700, fontSize: '0.76rem', color: '#a5b4fc' }}>Executive Briefing</span>
-                <span style={{ fontSize: '0.67rem', fontWeight: 700, color: driftStatus === 'STABLE' ? '#34d399' : '#fbbf24', background: driftStatus === 'STABLE' ? 'rgba(16,185,129,0.14)' : 'rgba(245,158,11,0.14)', padding: '0.16rem 0.55rem', borderRadius: '999px' }}>
-                  {driftStatus === 'STABLE' ? 'Data Reliable' : 'Drift Detected'}
-                </span>
-              </div>
-              <h3 style={{ margin: '0 0 0.4rem 0', fontSize: '1.08rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.3 }}>
-                {topTwoSharePct > 0
-                  ? `${topTwoSharePct}% of revenue risk sits in just 2 customer groups`
-                  : `${prioritySegmentDisplay.label} drives the highest exposure`}
-              </h3>
-              <p style={{ margin: 0, fontSize: '0.76rem', color: 'rgba(255,255,255,0.78)', lineHeight: 1.5 }}>
-                {segmentsByRevenue[0]
-                  ? `Focus outreach on ${segmentsByRevenue[0].displayLabel} (${formatCurrency(segmentsByRevenue[0].total_revenue_at_risk)} at risk)${segmentsByRevenue[1] ? ` and ${segmentsByRevenue[1].displayLabel} (${formatCurrency(segmentsByRevenue[1].total_revenue_at_risk)})` : ''}.`
-                  : `Top exposure is in ${prioritySegmentDisplay.label} (${priorityRiskCount} flagged accounts).`}
+              <h2 style={{ margin: 0, fontWeight: 800, fontSize: '1.08rem', color: '#0f172a', letterSpacing: '-0.02em' }}>
+                Intervention Impact Forecast
+              </h2>
+              <p style={{ margin: '0.15rem 0 0', fontSize: '0.78rem', color: '#596579', fontWeight: 500 }}>
+                Projected 6-month churn rate — baseline vs. intervention
               </p>
             </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem', paddingTop: '0.65rem', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-              <div style={{ background: 'rgba(255,255,255,0.06)', borderRadius: '9px', padding: '0.55rem 0.7rem' }}>
-                <div style={{ fontSize: '0.66rem', color: 'rgba(255,255,255,0.6)', fontWeight: 600 }}>Net Protected Value</div>
-                <div style={{ fontSize: '1.02rem', fontWeight: 800, color: '#34d399', fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(netProtected)}</div>
-              </div>
-              <div style={{ background: 'rgba(255,255,255,0.06)', borderRadius: '9px', padding: '0.55rem 0.7rem' }}>
-                <div style={{ fontSize: '0.66rem', color: 'rgba(255,255,255,0.6)', fontWeight: 600 }}>Est. Campaign ROI</div>
-                <div style={{ fontSize: '1.02rem', fontWeight: 800, color: '#fbbf24', fontVariantNumeric: 'tabular-nums' }}>
-                  {roiMultiple ? `${roiMultiple}x` : formatMetricPct(s?.metrics?.roc_auc)}
-                </div>
-              </div>
+            <div style={{ display: 'flex', gap: '0.9rem', fontSize: '0.75rem', fontWeight: 700 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#be123c' }}>
+                <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '2px', background: '#e11d48' }} /> Baseline
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#047857' }}>
+                <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '2px', background: '#059669' }} /> With FinSight
+              </span>
             </div>
-
-            {onNavigate && (
-              <button
-                type="button"
-                onClick={() => onNavigate('explainability')}
-                style={{
-                  width: '100%',
-                  padding: '0.54rem 0.85rem',
-                  borderRadius: '9px',
-                  background: '#4f46e5',
-                  border: 'none',
-                  color: '#fff',
-                  fontWeight: 700,
-                  fontSize: '0.77rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  gap: '0.4rem'
-                }}
-              >
-                <Brain size={14} /> Explore AI Drivers &amp; SHAP
-              </button>
-            )}
+          </div>
+          <div style={{ height: 225 }} role="img" aria-label="Area chart comparing baseline churn forecast against FinSight intervention forecast over six months">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={forecastData} margin={{ top: 8, right: 12, left: -14, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="colorBaseline" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#e11d48" stopOpacity={0.2} />
+                    <stop offset="95%" stopColor="#e11d48" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="colorOptimized" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#059669" stopOpacity={0.2} />
+                    <stop offset="95%" stopColor="#059669" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fontWeight: 600, fill: '#475569' }} dy={6} />
+                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#596579' }} tickFormatter={(v) => `${v}%`} />
+                <Tooltip content={<CustomTooltip />} />
+                <Area type="monotone" dataKey="baseline" stroke="#e11d48" strokeWidth={2.5} fillOpacity={1} fill="url(#colorBaseline)" name="No Intervention" />
+                <Area type="monotone" dataKey="risk" stroke="#059669" strokeWidth={2.5} fillOpacity={1} fill="url(#colorOptimized)" name="With FinSight" />
+              </AreaChart>
+            </ResponsiveContainer>
           </div>
         </div>
 
-        {/* 3. Segments Row: Revenue at Risk Bar + Segment Distribution Donut + Clickable Risk Breakdown */}
-        <div style={{ padding: '0.95rem 1.5rem 0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '0.95rem' }}>
-          {/* Revenue at Risk by Segment (Horizontal Bar Chart) */}
-          <div style={{ background: '#f8fafc', padding: '1rem 1.15rem', borderRadius: '13px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column' }}>
+        {/* Open Executive Briefing Column */}
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '1rem', paddingLeft: '1.25rem', borderLeft: '3px solid #4338ca' }}>
+          <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem' }}>
-              <span style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0f172a', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                <Sparkles size={14} color="#d97706" /> Revenue at Risk by Group
+              <span style={{ fontWeight: 700, fontSize: '0.78rem', color: '#4338ca' }}>Executive Briefing</span>
+              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: driftStatus === 'STABLE' ? '#047857' : '#b45309', background: driftStatus === 'STABLE' ? 'rgba(4,120,87,0.09)' : 'rgba(180,83,9,0.1)', padding: '0.16rem 0.55rem', borderRadius: '999px' }}>
+                {driftStatus === 'STABLE' ? 'Data Reliable' : 'Drift Detected'}
               </span>
-              <span style={{ fontSize: '0.67rem', color: '#64748b', fontWeight: 600 }}>Click bar for details</span>
             </div>
-            <div style={{ height: 215, flex: 1 }}>
+            <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.3, letterSpacing: '-0.02em' }}>
+              {topTwoSharePct > 0
+                ? `${topTwoSharePct}% of revenue risk sits in just 2 customer groups`
+                : `${prioritySegmentDisplay.label} drives the highest exposure`}
+            </h2>
+            <p style={{ margin: 0, fontSize: '0.85rem', color: '#334155', lineHeight: 1.55 }}>
+              {segmentsByRevenue[0]
+                ? `Focus outreach on ${segmentsByRevenue[0].displayLabel} (${formatCurrency(segmentsByRevenue[0].total_revenue_at_risk)} at risk)${segmentsByRevenue[1] ? ` and ${segmentsByRevenue[1].displayLabel} (${formatCurrency(segmentsByRevenue[1].total_revenue_at_risk)})` : ''}.`
+                : `Top exposure is in ${prioritySegmentDisplay.label} (${priorityRiskCount} flagged accounts).`}
+            </p>
+          </div>
+
+          <dl style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', margin: 0, paddingTop: '0.85rem', borderTop: '1px solid #e2e8f0' }}>
+            <div>
+              <dt style={{ fontSize: '0.74rem', color: '#596579', fontWeight: 600 }}>Net Protected Value</dt>
+              <dd style={{ margin: '0.15rem 0 0', fontSize: '1.3rem', fontWeight: 800, color: '#047857', fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(netProtected)}</dd>
+            </div>
+            <div>
+              <dt style={{ fontSize: '0.74rem', color: '#596579', fontWeight: 600 }}>Est. Campaign ROI</dt>
+              <dd style={{ margin: '0.15rem 0 0', fontSize: '1.3rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
+                {roiMultiple ? `${roiMultiple}x` : formatMetricPct(s?.metrics?.roc_auc)}
+              </dd>
+            </div>
+          </dl>
+
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('explainability')}
+              style={{
+                alignSelf: 'flex-start',
+                padding: '0.5rem 0.95rem',
+                borderRadius: '8px',
+                background: '#4338ca',
+                border: 'none',
+                color: '#ffffff',
+                fontWeight: 700,
+                fontSize: '0.8rem',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem'
+              }}
+            >
+              <Brain size={15} aria-hidden="true" /> Explore AI Drivers &amp; SHAP
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* 3. Open 3-Column Customer Groups Band */}
+      <section className="open-split-3" aria-label="Customer groups breakdown">
+        {/* Revenue at Risk Bars */}
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.65rem' }}>
+            <h2 style={{ margin: 0, fontWeight: 800, fontSize: '0.96rem', color: '#0f172a' }}>Revenue at Risk by Group</h2>
+            <span style={{ fontSize: '0.72rem', color: '#596579', fontWeight: 600 }}>Click bar for details</span>
+          </div>
+          <div style={{ height: 215, flex: 1 }} role="img" aria-label="Horizontal bar chart of revenue at risk by customer group">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={segmentsByRevenue} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
+                <XAxis type="number" hide />
+                <YAxis
+                  type="category"
+                  dataKey="displayLabel"
+                  width={74}
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fontSize: 12, fontWeight: 700, fill: '#1e293b' }}
+                />
+                <Tooltip content={<CustomTooltip />} />
+                <Bar
+                  dataKey="total_revenue_at_risk"
+                  name="Revenue at Risk"
+                  radius={[0, 5, 5, 0]}
+                  cursor="pointer"
+                  onClick={(barData) => barData?.segment && toggleSegmentFilter(barData.segment)}
+                >
+                  {segmentsByRevenue.map((entry, idx) => (
+                    <Cell
+                      key={`rev-bar-${idx}`}
+                      fill={entry.color}
+                      fillOpacity={!selectedSegment || selectedSegment === entry.segment ? 1 : 0.3}
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Segment Distribution Donut */}
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.65rem' }}>
+            <h2 style={{ margin: 0, fontWeight: 800, fontSize: '0.96rem', color: '#0f172a' }}>Segment Distribution</h2>
+            <span style={{ fontSize: '0.72rem', color: '#596579', fontWeight: 600 }}>Click group for details</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', flex: 1 }}>
+            <div style={{ width: 150, height: 150, margin: '0 auto' }} role="img" aria-label="Donut chart showing customer counts across segments">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={segmentsByRevenue} layout="vertical" margin={{ top: 4, right: 16, left: 4, bottom: 0 }}>
-                  <XAxis type="number" hide />
-                  <YAxis
-                    type="category"
-                    dataKey="displayLabel"
-                    width={74}
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 11, fontWeight: 700, fill: '#334155' }}
-                  />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Bar
-                    dataKey="total_revenue_at_risk"
-                    name="Revenue at Risk"
-                    radius={[0, 6, 6, 0]}
+                <PieChart>
+                  <Pie
+                    data={enrichedSegments}
+                    innerRadius={45}
+                    outerRadius={68}
+                    paddingAngle={2}
+                    dataKey="count"
+                    nameKey="displayLabel"
                     cursor="pointer"
-                    onClick={(barData) => barData?.segment && toggleSegmentFilter(barData.segment)}
+                    onClick={(slice) => slice?.segment && toggleSegmentFilter(slice.segment)}
                   >
-                    {segmentsByRevenue.map((entry, idx) => (
+                    {enrichedSegments.map((entry, index) => (
                       <Cell
-                        key={`rev-bar-${idx}`}
+                        key={`cell-${index}`}
                         fill={entry.color}
                         fillOpacity={!selectedSegment || selectedSegment === entry.segment ? 1 : 0.3}
                       />
                     ))}
-                  </Bar>
-                </BarChart>
+                  </Pie>
+                  <Tooltip content={<CustomTooltip />} />
+                </PieChart>
               </ResponsiveContainer>
             </div>
-          </div>
-
-          {/* Segment Distribution Donut (Clickable!) */}
-          <div style={{ background: '#f8fafc', padding: '1rem 1.15rem', borderRadius: '13px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem' }}>
-              <span style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0f172a', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                <Users size={14} color="#4f46e5" /> Segment Distribution
-              </span>
-              <span style={{ fontSize: '0.67rem', color: '#64748b', fontWeight: 600 }}>Click group for details</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', flex: 1 }}>
-              <div style={{ width: 150, height: 150, margin: '0 auto' }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={enrichedSegments}
-                      innerRadius={45}
-                      outerRadius={68}
-                      paddingAngle={3}
-                      dataKey="count"
-                      nameKey="displayLabel"
-                      cursor="pointer"
-                      onClick={(slice) => slice?.segment && toggleSegmentFilter(slice.segment)}
-                    >
-                      {enrichedSegments.map((entry, index) => (
-                        <Cell
-                          key={`cell-${index}`}
-                          fill={entry.color}
-                          fillOpacity={!selectedSegment || selectedSegment === entry.segment ? 1 : 0.3}
-                        />
-                      ))}
-                    </Pie>
-                    <Tooltip content={<CustomTooltip />} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              <div style={{ flex: 1, minWidth: '145px', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                {enrichedSegments.slice(0, 6).map((seg, i) => {
-                  const active = selectedSegment === seg.segment;
-                  return (
-                    <button
-                      type="button"
-                      key={i}
-                      onClick={() => toggleSegmentFilter(seg.segment)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        fontSize: '0.73rem',
-                        gap: '0.4rem',
-                        padding: '0.26rem 0.45rem',
-                        borderRadius: '7px',
-                        border: active ? `1px solid ${seg.color}` : '1px solid transparent',
-                        background: active ? `${seg.color}12` : 'transparent',
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                        width: '100%'
-                      }}
-                    >
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.38rem', color: '#1e293b', fontWeight: 700, minWidth: 0 }}>
-                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: seg.color, flexShrink: 0 }} />
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{seg.displayLabel}</span>
-                      </span>
-                      <span style={{ fontWeight: 700, color: '#475569', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
-                        {Number(seg.count || 0).toLocaleString()}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Risk Breakdown & Real Status Badges */}
-          <div style={{ background: '#f8fafc', padding: '1rem 1.15rem', borderRadius: '13px', border: '1px solid #e2e8f0' }}>
-            <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0f172a', marginBottom: '0.65rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <TrendingDown size={14} color="#e11d48" /> Risk Health by Customer Group
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-              {segmentsByChurn.slice(0, 6).map((seg, i) => {
-                const badge = statusBadgeStyle(seg.status);
+            <div style={{ flex: 1, minWidth: '140px', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+              {enrichedSegments.slice(0, 6).map((seg, i) => {
                 const active = selectedSegment === seg.segment;
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={i}
+                    className="open-row-btn"
                     onClick={() => toggleSegmentFilter(seg.segment)}
+                    aria-pressed={active}
                     style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      fontSize: '0.8rem',
+                      gap: '0.4rem',
+                      padding: '0.32rem 0.45rem',
+                      borderRadius: '6px',
+                      border: 'none',
+                      borderLeft: active ? `3px solid ${seg.color}` : '3px solid transparent',
+                      background: active ? '#f8fafc' : 'transparent',
                       cursor: 'pointer',
-                      padding: '0.35rem 0.45rem',
-                      borderRadius: '8px',
-                      background: active ? '#ffffff' : 'transparent',
-                      border: active ? `1px solid ${seg.color}` : '1px solid transparent'
+                      textAlign: 'left',
+                      width: '100%'
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', marginBottom: '0.2rem', gap: '0.4rem' }}>
-                      <div style={{ minWidth: 0 }}>
-                        <span style={{ color: '#0f172a', fontWeight: 700 }}>{seg.displayLabel}</span>
-                        <span style={{ color: '#94a3b8', fontSize: '0.66rem', fontWeight: 600, marginLeft: '0.3rem' }}>{seg.segment}</span>
-                      </div>
-                      <span
-                        style={{
-                          fontSize: '0.64rem',
-                          fontWeight: 700,
-                          padding: '0.1rem 0.42rem',
-                          borderRadius: '999px',
-                          background: badge.bg,
-                          color: badge.color,
-                          border: `1px solid ${badge.border}`,
-                          fontVariantNumeric: 'tabular-nums',
-                          flexShrink: 0
-                        }}
-                      >
-                        {seg.riskNote || seg.status || 'OK'} · {((seg.avg_churn || 0) * 100).toFixed(1)}%
-                      </span>
-                    </div>
-                    <div style={{ height: 6, background: '#e2e8f0', borderRadius: 999, overflow: 'hidden' }}>
-                      <div
-                        style={{
-                          height: '100%',
-                          width: `${Math.min(100, Math.max(3, (seg.avg_churn || 0) * 100 * 3))}%`,
-                          background: seg.color,
-                          borderRadius: 999
-                        }}
-                      />
-                    </div>
-                  </div>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', color: '#0f172a', fontWeight: 700, minWidth: 0 }}>
+                      <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '50%', background: seg.color, flexShrink: 0 }} />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{seg.displayLabel}</span>
+                    </span>
+                    <span style={{ fontWeight: 700, color: '#334155', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                      {Number(seg.count || 0).toLocaleString()}
+                    </span>
+                  </button>
                 );
               })}
             </div>
           </div>
         </div>
 
-        {/* 4. Priority Accounts to Save Today (Interactive Action Table!) */}
-        <div style={{ padding: '0.95rem 1.5rem 0' }}>
-          <div style={{ background: '#ffffff', padding: '1rem 1.15rem', borderRadius: '13px', border: '1px solid #e2e8f0' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.7rem' }}>
-              <div>
-                <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#0f172a' }}>
-                  Priority Accounts to Save Today
-                  {selectedSegObj && (
-                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#4f46e5', marginLeft: '0.45rem' }}>
-                      — {selectedSegObj.displayLabel}
-                    </span>
-                  )}
-                </div>
-                <div style={{ fontSize: '0.71rem', color: '#64748b' }}>
-                  Highest revenue-at-risk accounts · Click any row to inspect AI drivers
-                </div>
-              </div>
-              {onNavigate && (
+        {/* Risk Health List (accessible buttons) */}
+        <div>
+          <h2 style={{ margin: '0 0 0.65rem', fontWeight: 800, fontSize: '0.96rem', color: '#0f172a' }}>Risk Health by Group</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+            {segmentsByChurn.slice(0, 6).map((seg, i) => {
+              const badge = statusBadgeStyle(seg.status);
+              const active = selectedSegment === seg.segment;
+              return (
                 <button
                   type="button"
-                  onClick={() => onNavigate('users', selectedSegment)}
-                  style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', color: '#0f172a', padding: '0.35rem 0.72rem', borderRadius: '8px', fontSize: '0.73rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                  key={i}
+                  className="open-row-btn"
+                  onClick={() => toggleSegmentFilter(seg.segment)}
+                  aria-pressed={active}
+                  style={{
+                    cursor: 'pointer',
+                    padding: '0.32rem 0.4rem',
+                    borderRadius: '6px',
+                    background: active ? '#f8fafc' : 'transparent',
+                    border: 'none',
+                    borderLeft: active ? `3px solid ${seg.color}` : '3px solid transparent',
+                    textAlign: 'left',
+                    width: '100%'
+                  }}
                 >
-                  View all in Customer List <ArrowRight size={12} />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.79rem', marginBottom: '0.22rem', gap: '0.4rem' }}>
+                    <span style={{ minWidth: 0 }}>
+                      <span style={{ color: '#0f172a', fontWeight: 700 }}>{seg.displayLabel}</span>
+                      <span style={{ color: '#596579', fontSize: '0.72rem', fontWeight: 500, marginLeft: '0.35rem' }}>{seg.segment}</span>
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        padding: '0.1rem 0.48rem',
+                        borderRadius: '999px',
+                        background: badge.bg,
+                        color: badge.color,
+                        fontVariantNumeric: 'tabular-nums',
+                        flexShrink: 0
+                      }}
+                    >
+                      {seg.riskNote || seg.status || 'OK'} · {((seg.avg_churn || 0) * 100).toFixed(1)}%
+                    </span>
+                  </div>
+                  <div aria-hidden="true" style={{ height: 5, background: '#e2e8f0', borderRadius: 999, overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${Math.min(100, Math.max(3, (seg.avg_churn || 0) * 100 * 3))}%`,
+                        background: seg.color,
+                        borderRadius: 999
+                      }}
+                    />
+                  </div>
                 </button>
-              )}
-            </div>
-
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
-                <thead>
-                  <tr style={{ borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#64748b' }}>
-                    <th style={{ padding: '0.45rem 0.5rem', fontWeight: 700 }}>Account</th>
-                    <th style={{ padding: '0.45rem 0.5rem', fontWeight: 700 }}>Customer Group</th>
-                    <th style={{ padding: '0.45rem 0.5rem', fontWeight: 700 }}>Total Spend</th>
-                    <th style={{ padding: '0.45rem 0.5rem', fontWeight: 700 }}>Churn Risk</th>
-                    <th style={{ padding: '0.45rem 0.5rem', fontWeight: 700 }}>Value at Risk</th>
-                    <th style={{ padding: '0.45rem 0.5rem', fontWeight: 700 }}>Est. Nudge Cost</th>
-                    <th style={{ padding: '0.45rem 0.5rem', fontWeight: 700, textAlign: 'right' }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {priorityAccounts.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} style={{ padding: '1rem', textAlign: 'center', color: '#64748b' }}>
-                        No accounts match this segment filter.
-                      </td>
-                    </tr>
-                  ) : (
-                    priorityAccounts.map((u) => {
-                      const segDisplay = getSegmentDisplay(u.segment, null, baselineChurnRate);
-                      const riskPct = ((u.churn_probability || 0) * 100).toFixed(1);
-                      const isCritical = (u.churn_probability || 0) >= thresholds.critical;
-                      return (
-                        <tr
-                          key={u.user_id}
-                          onClick={() => onInspectUser && onInspectUser(u.user_id)}
-                          style={{ borderBottom: '1px solid #f1f5f9', cursor: onInspectUser ? 'pointer' : 'default' }}
-                        >
-                          <td style={{ padding: '0.52rem 0.5rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
-                            {u.user_id}
-                          </td>
-                          <td style={{ padding: '0.52rem 0.5rem' }}>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.71rem', fontWeight: 700, color: segDisplay.color, background: `${segDisplay.color}14`, padding: '0.16rem 0.5rem', borderRadius: '999px' }}>
-                              {segDisplay.label}
-                            </span>
-                          </td>
-                          <td style={{ padding: '0.52rem 0.5rem', fontWeight: 600, color: '#334155', fontVariantNumeric: 'tabular-nums' }}>
-                            {formatCurrency(u.monetary)}
-                          </td>
-                          <td style={{ padding: '0.52rem 0.5rem', fontWeight: 800, color: isCritical ? '#e11d48' : '#d97706', fontVariantNumeric: 'tabular-nums' }}>
-                            {riskPct}%
-                          </td>
-                          <td style={{ padding: '0.52rem 0.5rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
-                            {formatCurrency(u.revenue_at_risk)}
-                          </td>
-                          <td style={{ padding: '0.52rem 0.5rem', fontWeight: 600, color: '#475569', fontVariantNumeric: 'tabular-nums' }}>
-                            {formatCurrency(u.intervention_cost)}
-                          </td>
-                          <td style={{ padding: '0.52rem 0.5rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                            {onInspectUser && (
-                              <button
-                                type="button"
-                                onClick={(e) => { e.stopPropagation(); onInspectUser(u.user_id); }}
-                                style={{ background: '#f1f5f9', color: '#0f172a', border: '1px solid #cbd5e1', borderRadius: '7px', padding: '0.26rem 0.55rem', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer', marginRight: '0.35rem' }}
-                              >
-                                Inspect AI
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openDrawer({
-                                  title: `Win-Back Nudge — ${segDisplay.label}`,
-                                  audience: segDisplay.label,
-                                  userId: u.user_id,
-                                  driver: s?.top_drivers?.[0]?.feature || 'recent activity',
-                                  estImpact: Number(u.revenue_at_risk || 0),
-                                  action: 'a personalized cashback / zero-fee perk',
-                                });
-                              }}
-                              style={{ background: 'rgba(79,70,229,0.1)', color: '#4338ca', border: '1px solid rgba(79,70,229,0.22)', borderRadius: '7px', padding: '0.26rem 0.55rem', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
-                            >
-                              <Send size={11} /> Draft Nudge
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+              );
+            })}
           </div>
         </div>
+      </section>
 
-        {/* 5. Strategic Playbook Cards (3 Columns) */}
-        <div style={{ padding: '0.95rem 1.5rem 0' }}>
-          <div style={{ background: '#f8fafc', padding: '1rem 1.15rem', borderRadius: '13px', border: '1px solid #e2e8f0' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <div style={{ background: 'rgba(5,150,105,0.12)', padding: '0.32rem', borderRadius: '8px', color: '#059669', display: 'flex' }}>
-                  <Target size={15} />
-                </div>
-                <span style={{ fontWeight: 800, fontSize: '0.95rem', color: '#0f172a' }}>Your Action Recommendations</span>
-                <span style={{ fontSize: '0.64rem', fontWeight: 700, background: '#059669', color: '#fff', padding: '0.13rem 0.48rem', borderRadius: '999px' }}>AI-Powered</span>
-              </div>
-              <button
-                type="button"
-                onClick={onNavigate ? () => onNavigate('simulation') : undefined}
-                style={{ background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', padding: '0.34rem 0.72rem', borderRadius: '8px', fontSize: '0.73rem', fontWeight: 700, cursor: 'pointer' }}
-              >
-                Open Full Playbook
-              </button>
-            </div>
+      {/* 4. Open Full-Width Priority Accounts Table */}
+      <section className="open-band" aria-labelledby="priority-accounts-heading">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.85rem' }}>
+          <div>
+            <h2 id="priority-accounts-heading" style={{ margin: 0, fontWeight: 800, fontSize: '1.08rem', color: '#0f172a', letterSpacing: '-0.02em' }}>
+              Priority Accounts to Save Today
+              {selectedSegObj && (
+                <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#4338ca', marginLeft: '0.5rem' }}>
+                  — {selectedSegObj.displayLabel}
+                </span>
+              )}
+            </h2>
+            <p style={{ margin: '0.15rem 0 0', fontSize: '0.78rem', color: '#596579' }}>
+              Highest value-at-risk accounts · Select any row to inspect AI churn drivers
+            </p>
+          </div>
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('users', selectedSegment)}
+              style={{ background: 'transparent', border: 'none', color: '#4338ca', padding: 0, fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+            >
+              View all in Customer List <ArrowRight size={13} aria-hidden="true" />
+            </button>
+          )}
+        </div>
 
-            {(s?.hypotheses || []).length > 0 ? (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.8rem' }}>
-                {(s?.hypotheses || []).slice(0, 3).map((h, idx) => (
-                  <div
-                    key={idx}
-                    onClick={() => setSelectedHypothesis(h)}
-                    style={{
-                      padding: '0.9rem 0.95rem',
-                      background: '#ffffff',
-                      borderRadius: '11px',
-                      border: '1px solid #e2e8f0',
-                      borderLeft: `4px solid ${CHART_COLORS[idx % CHART_COLORS.length]}`,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      gap: '0.6rem'
-                    }}
-                  >
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-                        <span style={{ fontWeight: 700, fontSize: '0.7rem', color: '#4f46e5' }}>{formatFeatureName(h.driver || 'Behavioral')}</span>
-                        <span style={{ fontSize: '0.65rem', fontWeight: 700, background: h.impact === 'Critical' ? 'rgba(225,29,72,0.1)' : 'rgba(217,119,6,0.12)', color: h.impact === 'Critical' ? '#e11d48' : '#b45309', padding: '0.13rem 0.45rem', borderRadius: '999px' }}>
-                          {h.impact} Impact
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+            <thead>
+              <tr style={{ borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                <th scope="col" style={{ padding: '0.55rem 0.6rem', fontWeight: 700 }}>Account</th>
+                <th scope="col" style={{ padding: '0.55rem 0.6rem', fontWeight: 700 }}>Group</th>
+                <th scope="col" style={{ padding: '0.55rem 0.6rem', fontWeight: 700 }}>Total Spend</th>
+                <th scope="col" style={{ padding: '0.55rem 0.6rem', fontWeight: 700 }}>Churn Risk</th>
+                <th scope="col" style={{ padding: '0.55rem 0.6rem', fontWeight: 700 }}>Value at Risk</th>
+                <th scope="col" style={{ padding: '0.55rem 0.6rem', fontWeight: 700 }}>Est. Nudge Cost</th>
+                <th scope="col" style={{ padding: '0.55rem 0.6rem', fontWeight: 700, textAlign: 'right' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {priorityAccounts.length === 0 ? (
+                <tr>
+                  <td colSpan={7} style={{ padding: '1.25rem', textAlign: 'center', color: '#596579' }}>
+                    No accounts match this segment filter.
+                  </td>
+                </tr>
+              ) : (
+                priorityAccounts.map((u) => {
+                  const segDisplay = getSegmentDisplay(u.segment, null, baselineChurnRate);
+                  const riskPct = ((u.churn_probability || 0) * 100).toFixed(1);
+                  const isCritical = (u.churn_probability || 0) >= thresholds.critical;
+                  return (
+                    <tr
+                      key={u.user_id}
+                      className="open-table-row"
+                      tabIndex={onInspectUser ? 0 : undefined}
+                      onClick={() => onInspectUser && onInspectUser(u.user_id)}
+                      onKeyDown={(e) => {
+                        if (onInspectUser && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          onInspectUser(u.user_id);
+                        }
+                      }}
+                      style={{ borderBottom: '1px solid #eef2f6', cursor: onInspectUser ? 'pointer' : 'default' }}
+                    >
+                      <td style={{ padding: '0.62rem 0.6rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
+                        {u.user_id}
+                      </td>
+                      <td style={{ padding: '0.62rem 0.6rem' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', fontWeight: 700, color: '#0f172a' }}>
+                          <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: segDisplay.color }} />
+                          {segDisplay.label}
                         </span>
-                      </div>
-                      <div style={{ fontWeight: 800, fontSize: '0.88rem', marginBottom: '0.28rem', color: '#0f172a', lineHeight: 1.3 }}>{h.title}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#475569', lineHeight: 1.45 }}>{h.hypothesis}</div>
-                    </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.38rem' }}>
-                      <div style={{ padding: '0.45rem 0.6rem', background: 'rgba(79,70,229,0.05)', borderRadius: '8px', fontSize: '0.71rem', fontWeight: 600, color: '#4338ca', lineHeight: 1.35 }}>
-                        <Zap size={12} style={{ verticalAlign: 'middle', marginRight: '0.25rem' }} />
-                        {h.test || h.action}
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.7rem' }}>
-                        {h.expected_lift_pct ? (
-                          <span style={{ color: '#059669', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.22rem' }}>
-                            <TrendingUp size={11} /> +{h.expected_lift_pct}% retention
-                          </span>
-                        ) : <span />}
+                      </td>
+                      <td style={{ padding: '0.62rem 0.6rem', fontWeight: 600, color: '#334155', fontVariantNumeric: 'tabular-nums' }}>
+                        {formatCurrency(u.monetary)}
+                      </td>
+                      <td style={{ padding: '0.62rem 0.6rem', fontWeight: 800, color: isCritical ? '#be123c' : '#b45309', fontVariantNumeric: 'tabular-nums' }}>
+                        {riskPct}%
+                      </td>
+                      <td style={{ padding: '0.62rem 0.6rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
+                        {formatCurrency(u.revenue_at_risk)}
+                      </td>
+                      <td style={{ padding: '0.62rem 0.6rem', fontWeight: 600, color: '#475569', fontVariantNumeric: 'tabular-nums' }}>
+                        {formatCurrency(u.intervention_cost)}
+                      </td>
+                      <td style={{ padding: '0.62rem 0.6rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        {onInspectUser && (
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); onInspectUser(u.user_id); }}
+                            style={{ background: '#f1f5f9', color: '#0f172a', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.28rem 0.6rem', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', marginRight: '0.4rem' }}
+                          >
+                            Inspect AI
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             openDrawer({
-                              title: h.title,
-                              audience: `${formatFeatureName(h.driver || 'Behavioral')} Segment`,
-                              driver: h.driver,
-                              action: h.test || h.action,
-                              estImpact: h.expected_lift_pct ? `+${h.expected_lift_pct}% retention` : null,
+                              title: `Win-Back Nudge — ${segDisplay.label}`,
+                              audience: segDisplay.label,
+                              userId: u.user_id,
+                              driver: s?.top_drivers?.[0]?.feature || 'recent activity',
+                              estImpact: Number(u.revenue_at_risk || 0),
+                              action: 'a personalized cashback / zero-fee perk',
                             });
                           }}
-                          style={{ background: 'transparent', border: 'none', padding: 0, fontWeight: 700, fontSize: '0.7rem', color: '#4f46e5', cursor: 'pointer' }}
+                          style={{ background: '#4338ca', color: '#ffffff', border: 'none', borderRadius: '6px', padding: '0.3rem 0.62rem', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.28rem' }}
                         >
-                          Campaign template
+                          <Send size={11} aria-hidden="true" /> Draft Nudge
                         </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div style={{ padding: '0.85rem 1rem', background: '#ffffff', borderRadius: '10px', border: '1px dashed #cbd5e1', fontSize: '0.77rem', color: '#64748b' }}>
-                No automated hypotheses generated yet — open the Action Playbook or run A/B hypothesis generation.
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* 6. 5-Step Action Plan */}
-        <div style={{ paddingTop: '0.95rem' }}>
-          <ActionPlanSection
-            prioritySegmentName={prioritySegmentName}
-            priorityRiskCount={priorityRiskCount}
-            s={s}
-            potentialSaved={potentialSaved}
-            confidence={confidence}
-            driftStatus={driftStatus}
-            onNavigate={onNavigate}
-          />
-        </div>
-
-        {/* 7. Lifecycle Strip + Top Products */}
-        <div style={{ padding: '0 1.5rem 1.15rem', display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
-          <div style={{ background: '#f8fafc', padding: '0.95rem 1.15rem', borderRadius: '13px', border: '1px solid #e2e8f0' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.65rem' }}>
-              <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <Activity size={14} color="#0891b2" /> Customer Lifecycle Stages
-              </div>
-              {(s?.lifecycle_stages?.['New'] || 0) > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setShowOnboardingList(true)}
-                  style={{ background: '#0891b2', color: '#fff', border: 'none', padding: '0.32rem 0.7rem', borderRadius: '7px', fontSize: '0.71rem', fontWeight: 700, cursor: 'pointer' }}
-                >
-                  View Onboarding List
-                </button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.6rem' }}>
-              {Object.entries(s?.lifecycle_stages || {}).map(([stage, count]) => (
-                <div key={stage} style={{ background: '#ffffff', padding: '0.7rem 0.85rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-                  <div style={{ fontSize: '0.69rem', color: '#64748b', fontWeight: 600 }}>{stage}</div>
-                  <div style={{ fontSize: '1.12rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>{count.toLocaleString()}</div>
-                </div>
-              ))}
-            </div>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* 5. Open 3-Column Action Recommendations */}
+      <section className="open-band" aria-labelledby="action-recs-heading">
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+            <h2 id="action-recs-heading" style={{ margin: 0, fontWeight: 800, fontSize: '1.08rem', color: '#0f172a', letterSpacing: '-0.02em' }}>
+              Your Action Recommendations
+            </h2>
+            <span style={{ fontSize: '0.7rem', fontWeight: 700, background: 'rgba(4,120,87,0.1)', color: '#047857', padding: '0.14rem 0.52rem', borderRadius: '999px' }}>AI-Powered</span>
           </div>
+          <button
+            type="button"
+            onClick={onNavigate ? () => onNavigate('simulation') : undefined}
+            style={{ background: 'transparent', border: 'none', color: '#4338ca', padding: 0, fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+          >
+            Open Full Playbook <ArrowRight size={13} aria-hidden="true" />
+          </button>
+        </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: s?.product_mix?.overall?.length ? 'repeat(auto-fit, minmax(300px, 1fr))' : '1fr', gap: '0.95rem' }}>
-            {s?.product_mix?.overall && s.product_mix.overall.length > 0 && (
-              <div style={{ background: '#f8fafc', padding: '0.95rem 1.15rem', borderRadius: '13px', border: '1px solid #e2e8f0' }}>
-                <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0f172a', marginBottom: '0.55rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <Briefcase size={14} color="#d97706" /> Top Products Correlated with Churn
-                </div>
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.77rem' }}>
-                    <thead>
-                      <tr style={{ borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#64748b' }}>
-                        <th style={{ padding: '0.4rem 0', fontWeight: 700 }}>Product</th>
-                        <th style={{ padding: '0.4rem 0', fontWeight: 700 }}>Orders</th>
-                        <th style={{ padding: '0.4rem 0', fontWeight: 700 }}>Risk Signal</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {s.product_mix.overall.slice(0, 4).map((p, i) => (
-                        <tr key={i} style={{ borderBottom: i < 3 ? '1px solid #f1f5f9' : 'none' }}>
-                          <td style={{ padding: '0.45rem 0', fontWeight: 600, color: '#0f172a', maxWidth: '180px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={p.product}>{p.product}</td>
-                          <td style={{ padding: '0.45rem 0', fontWeight: 600, color: '#475569', fontVariantNumeric: 'tabular-nums' }}>{p.count}</td>
-                          <td style={{ padding: '0.45rem 0' }}>
-                            <span style={{
-                              padding: '0.16rem 0.42rem',
-                              borderRadius: '6px',
-                              fontSize: '0.68rem',
-                              fontWeight: 700,
-                              background: p.risk_level === 'High' ? 'rgba(225,29,72,0.1)' : p.risk_level === 'Low' ? 'rgba(5,150,105,0.1)' : 'rgba(79,70,229,0.1)',
-                              color: p.risk_level === 'High' ? '#e11d48' : p.risk_level === 'Low' ? '#059669' : '#4f46e5'
-                            }}>
-                              {p.risk_insight}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            <div style={{ background: '#f8fafc', padding: '0.95rem 1.15rem', borderRadius: '13px', border: '1px solid #e2e8f0' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.55rem' }}>
-                <Lightbulb size={14} color="#4f46e5" />
-                <span style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0f172a' }}>Metric Reference</span>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.45rem' }}>
-                {[
-                  { term: 'Churn Risk', def: 'Probability a customer stops transacting soon.' },
-                  { term: 'Revenue at Risk', def: 'Projected loss if flagged customers churn.' },
-                  { term: 'Campaign ROI', def: 'Estimated recovery divided by nudge cost.' },
-                  { term: 'ROC-AUC', def: 'Model discrimination score (above 75% is strong).' }
-                ].map((g, i) => (
-                  <div key={i} style={{ fontSize: '0.73rem', lineHeight: 1.4, background: '#ffffff', borderRadius: '8px', padding: '0.45rem 0.62rem', border: '1px solid #e2e8f0' }}>
-                    <strong style={{ color: '#4338ca' }}>{g.term}:</strong>{' '}
-                    <span style={{ color: '#475569' }}>{g.def}</span>
+        {(s?.hypotheses || []).length > 0 ? (
+          <div className="open-split-3" style={{ padding: 0, borderBottom: 'none' }}>
+            {(s?.hypotheses || []).slice(0, 3).map((h, idx) => (
+              <div
+                key={idx}
+                role="button"
+                tabIndex={0}
+                onClick={() => setSelectedHypothesis(h)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedHypothesis(h);
+                  }
+                }}
+                style={{
+                  paddingLeft: '0.95rem',
+                  borderLeft: `3px solid ${CHART_COLORS[idx % CHART_COLORS.length]}`,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '0.6rem'
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', gap: '0.5rem' }}>
+                    <span style={{ fontWeight: 700, fontSize: '0.74rem', color: '#4338ca' }}>{formatFeatureName(h.driver || 'Behavioral')}</span>
+                    <span style={{ fontSize: '0.7rem', fontWeight: 700, background: h.impact === 'Critical' ? 'rgba(190,18,60,0.09)' : 'rgba(180,83,9,0.1)', color: h.impact === 'Critical' ? '#be123c' : '#b45309', padding: '0.12rem 0.48rem', borderRadius: '999px' }}>
+                      {h.impact} Impact
+                    </span>
                   </div>
-                ))}
+                  <h3 style={{ margin: '0 0 0.3rem', fontWeight: 800, fontSize: '0.94rem', color: '#0f172a', lineHeight: 1.3 }}>{h.title}</h3>
+                  <p style={{ margin: 0, fontSize: '0.8rem', color: '#334155', lineHeight: 1.5 }}>{h.hypothesis}</p>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                  <div style={{ fontSize: '0.76rem', fontWeight: 600, color: '#334155', lineHeight: 1.4 }}>
+                    <strong style={{ color: '#0f172a' }}>Test:</strong> {h.test || h.action}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem' }}>
+                    {h.expected_lift_pct ? (
+                      <span style={{ color: '#047857', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                        <TrendingUp size={13} aria-hidden="true" /> +{h.expected_lift_pct}% retention
+                      </span>
+                    ) : <span />}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openDrawer({
+                          title: h.title,
+                          audience: `${formatFeatureName(h.driver || 'Behavioral')} Segment`,
+                          driver: h.driver,
+                          action: h.test || h.action,
+                          estImpact: h.expected_lift_pct ? `+${h.expected_lift_pct}% retention` : null,
+                        });
+                      }}
+                      style={{ background: 'transparent', border: 'none', padding: 0, fontWeight: 700, fontSize: '0.76rem', color: '#4338ca', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: '2px' }}
+                    >
+                      Campaign template
+                    </button>
+                  </div>
+                </div>
               </div>
+            ))}
+          </div>
+        ) : (
+          <p style={{ margin: 0, fontSize: '0.82rem', color: '#596579' }}>
+            No automated hypotheses generated yet — open the Action Playbook to run hypothesis generation.
+          </p>
+        )}
+      </section>
+
+      {/* 6. Open 5-Step Action Plan */}
+      <ActionPlanSection
+        prioritySegmentName={prioritySegmentName}
+        priorityRiskCount={priorityRiskCount}
+        s={s}
+        potentialSaved={potentialSaved}
+        confidence={confidence}
+        driftStatus={driftStatus}
+        onNavigate={onNavigate}
+      />
+
+      {/* 7. Open Lifecycle Strip */}
+      <section className="open-band" aria-labelledby="lifecycle-heading">
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.85rem' }}>
+          <h2 id="lifecycle-heading" style={{ margin: 0, fontWeight: 800, fontSize: '1.04rem', color: '#0f172a', letterSpacing: '-0.02em' }}>
+            Customer Lifecycle Stages
+          </h2>
+          {(s?.lifecycle_stages?.['New'] || 0) > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowOnboardingList(true)}
+              style={{ background: 'transparent', border: 'none', color: '#0369a1', padding: 0, fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+            >
+              View Onboarding List <ArrowRight size={13} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '1rem', margin: 0 }}>
+          {Object.entries(s?.lifecycle_stages || {}).map(([stage, count]) => (
+            <div key={stage} style={{ borderLeft: '2px solid #cbd5e1', paddingLeft: '0.75rem' }}>
+              <dt style={{ fontSize: '0.74rem', color: '#596579', fontWeight: 600 }}>{stage}</dt>
+              <dd style={{ margin: '0.15rem 0 0', fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>{count.toLocaleString()}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {/* 8. Open Top Products & Metric Reference */}
+      <section className={s?.product_mix?.overall?.length ? 'open-split-2' : 'open-band'} style={{ borderBottom: 'none' }} aria-label="Products and glossary">
+        {s?.product_mix?.overall && s.product_mix.overall.length > 0 && (
+          <div>
+            <h2 style={{ margin: '0 0 0.7rem', fontWeight: 800, fontSize: '1rem', color: '#0f172a' }}>
+              Top Products Correlated with Churn
+            </h2>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.81rem' }}>
+                <thead>
+                  <tr style={{ borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                    <th scope="col" style={{ padding: '0.45rem 0', fontWeight: 700 }}>Product</th>
+                    <th scope="col" style={{ padding: '0.45rem 0', fontWeight: 700 }}>Orders</th>
+                    <th scope="col" style={{ padding: '0.45rem 0', fontWeight: 700 }}>Risk Signal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.product_mix.overall.slice(0, 4).map((p, i) => (
+                    <tr key={i} style={{ borderBottom: i < 3 ? '1px solid #eef2f6' : 'none' }}>
+                      <td style={{ padding: '0.52rem 0', fontWeight: 600, color: '#0f172a', maxWidth: '200px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={p.product}>{p.product}</td>
+                      <td style={{ padding: '0.52rem 0', fontWeight: 600, color: '#334155', fontVariantNumeric: 'tabular-nums' }}>{p.count}</td>
+                      <td style={{ padding: '0.52rem 0' }}>
+                        <span style={{
+                          padding: '0.16rem 0.48rem',
+                          borderRadius: '999px',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          background: p.risk_level === 'High' ? 'rgba(190,18,60,0.09)' : p.risk_level === 'Low' ? 'rgba(4,120,87,0.09)' : 'rgba(67,56,202,0.09)',
+                          color: p.risk_level === 'High' ? '#be123c' : p.risk_level === 'Low' ? '#047857' : '#4338ca'
+                        }}>
+                          {p.risk_insight}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
-        </div>
+        )}
 
-        {/* Footer */}
-        <div style={{ padding: '0.7rem 1.5rem', background: '#f8fafc', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.71rem', color: '#64748b', fontWeight: 600 }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-            <Info size={13} />
-            Updated {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-          </span>
-          <span style={{ color: '#059669', background: 'rgba(5,150,105,0.09)', padding: '0.18rem 0.58rem', borderRadius: '999px' }}>
-            ROC-AUC {formatMetricPct(s?.metrics?.roc_auc)} {s?.metrics?.roc_auc === undefined ? '(awaiting model)' : (() => {
-              const aucDiff = ((s.metrics.roc_auc / 0.68 - 1) * 100);
-              return aucDiff >= 0 ? `(+${aucDiff.toFixed(1)}% vs baseline)` : `(${aucDiff.toFixed(1)}% vs baseline)`;
-            })()}
-          </span>
-          <span>FinSight AI · {APP_VERSION}</span>
+        <div>
+          <h2 style={{ margin: '0 0 0.7rem', fontWeight: 800, fontSize: '1rem', color: '#0f172a' }}>Metric Reference</h2>
+          <dl style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', margin: 0, fontSize: '0.8rem', lineHeight: 1.45 }}>
+            {[
+              { term: 'Churn Risk', def: 'Probability a customer stops transacting soon.' },
+              { term: 'Revenue at Risk', def: 'Projected loss if flagged customers churn.' },
+              { term: 'Campaign ROI', def: 'Estimated recovery divided by nudge cost.' },
+              { term: 'ROC-AUC', def: 'Model discrimination score (above 75% is strong).' }
+            ].map((g) => (
+              <div key={g.term} style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                <dt style={{ fontWeight: 700, color: '#0f172a' }}>{g.term}:</dt>
+                <dd style={{ margin: 0, color: '#475569' }}>{g.def}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-      </motion.div>
+      </section>
+
+      {/* Footer */}
+      <footer style={{ padding: '1rem 0 0', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.75rem', color: '#596579', fontWeight: 600 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+          <Info size={14} aria-hidden="true" />
+          Updated {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+        </span>
+        <span style={{ color: '#047857', fontWeight: 700 }}>
+          ROC-AUC {formatMetricPct(s?.metrics?.roc_auc)} {s?.metrics?.roc_auc === undefined ? '(awaiting model)' : (() => {
+            const aucDiff = ((s.metrics.roc_auc / 0.68 - 1) * 100);
+            return aucDiff >= 0 ? `(+${aucDiff.toFixed(1)}% vs baseline)` : `(${aucDiff.toFixed(1)}% vs baseline)`;
+          })()}
+        </span>
+        <span>FinSight AI · {APP_VERSION}</span>
+      </footer>
 
       {/* Onboarding Users Modal */}
       <AnimatePresence>
@@ -966,56 +953,58 @@ export default function ExecutiveDashboard({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.72)', backdropFilter: 'blur(6px)', zIndex: 9998, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}
+              style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)', zIndex: 9998, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}
               onClick={() => setShowOnboardingList(false)}
             >
               <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="onboarding-modal-title"
                 initial={{ scale: 0.96, y: 12 }}
                 animate={{ scale: 1, y: 0 }}
                 exit={{ scale: 0.96, y: 12 }}
                 onClick={(e) => e.stopPropagation()}
-                style={{ background: '#ffffff', width: '100%', maxWidth: '760px', borderRadius: '16px', overflow: 'hidden', border: '1px solid #e2e8f0', boxShadow: '0 24px 50px rgba(15,23,42,0.35)', display: 'flex', flexDirection: 'column', maxHeight: '85vh' }}
+                style={{ background: '#ffffff', width: '100%', maxWidth: '760px', borderRadius: '14px', overflow: 'hidden', border: '1px solid #cbd5e1', boxShadow: '0 24px 50px rgba(15,23,42,0.3)', display: 'flex', flexDirection: 'column', maxHeight: '85vh' }}
               >
-                <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(8,145,178,0.06)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                    <div style={{ background: '#0891b2', color: '#fff', padding: '0.42rem', borderRadius: '9px', display: 'flex' }}><Activity size={18} /></div>
-                    <div>
-                      <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>Onboarding Action List</h2>
-                      <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b' }}>New accounts needing a second transaction to build habit.</p>
-                    </div>
+                <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <h2 id="onboarding-modal-title" style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800, color: '#0f172a' }}>Onboarding Action List</h2>
+                    <p style={{ margin: '0.15rem 0 0', fontSize: '0.78rem', color: '#596579' }}>New accounts needing a second transaction to build habit.</p>
                   </div>
-                  <button type="button" onClick={() => setShowOnboardingList(false)} style={{ background: '#e2e8f0', border: 'none', color: '#334155', cursor: 'pointer', width: 30, height: 30, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={16} /></button>
+                  <button type="button" onClick={() => setShowOnboardingList(false)} aria-label="Close onboarding list" style={{ background: '#e2e8f0', border: 'none', color: '#0f172a', cursor: 'pointer', width: 32, height: 32, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={16} /></button>
                 </div>
                 <div style={{ padding: '0.75rem 1.25rem', borderBottom: '1px solid #e2e8f0' }}>
+                  <label htmlFor="onboarding-search" className="skip-link">Search onboarding users by ID</label>
                   <input
+                    id="onboarding-search"
                     type="text"
                     placeholder="Search by User ID..."
                     value={searchTerm}
                     onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-                    style={{ width: '100%', padding: '0.55rem 0.8rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', color: '#0f172a', fontSize: '0.82rem', outline: 'none' }}
+                    style={{ width: '100%', padding: '0.55rem 0.8rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', color: '#0f172a', fontSize: '0.84rem' }}
                   />
                 </div>
                 <div style={{ padding: '0.75rem 1.25rem', overflowY: 'auto', flex: 1 }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
                     <thead>
-                      <tr style={{ borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#64748b' }}>
-                        <th style={{ padding: '0.6rem 0.4rem', fontWeight: 700 }}>User ID</th>
-                        <th style={{ padding: '0.6rem 0.4rem', fontWeight: 700 }}>RFM</th>
-                        <th style={{ padding: '0.6rem 0.4rem', fontWeight: 700 }}>Priority</th>
-                        <th style={{ padding: '0.6rem 0.4rem', fontWeight: 700 }}>Churn Risk</th>
-                        <th style={{ padding: '0.6rem 0.4rem', fontWeight: 700, textAlign: 'right' }}>Action</th>
+                      <tr style={{ borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                        <th scope="col" style={{ padding: '0.6rem 0.4rem', fontWeight: 700 }}>User ID</th>
+                        <th scope="col" style={{ padding: '0.6rem 0.4rem', fontWeight: 700 }}>RFM</th>
+                        <th scope="col" style={{ padding: '0.6rem 0.4rem', fontWeight: 700 }}>Priority</th>
+                        <th scope="col" style={{ padding: '0.6rem 0.4rem', fontWeight: 700 }}>Churn Risk</th>
+                        <th scope="col" style={{ padding: '0.6rem 0.4rem', fontWeight: 700, textAlign: 'right' }}>Action</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredUsers.length === 0 ? (
-                        <tr><td colSpan={5} style={{ padding: '1.5rem', textAlign: 'center', color: '#64748b' }}>No users match your search.</td></tr>
+                        <tr><td colSpan={5} style={{ padding: '1.5rem', textAlign: 'center', color: '#596579' }}>No users match your search.</td></tr>
                       ) : (
                         currentUsers.map((user, i) => (
-                          <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                          <tr key={i} style={{ borderBottom: '1px solid #eef2f6' }}>
                             <td style={{ padding: '0.6rem 0.4rem', fontWeight: 700, color: '#0f172a' }}>{user.user_id}</td>
-                            <td style={{ padding: '0.6rem 0.4rem', color: '#475569' }}>{user.rfm_raw || user.rfm_score || 'N/A'}</td>
-                            <td style={{ padding: '0.6rem 0.4rem', fontWeight: 800, color: '#4f46e5' }}>{user.priority_score ? user.priority_score.toFixed(0) : '—'}</td>
-                            <td style={{ padding: '0.6rem 0.4rem', fontWeight: 700, color: user.churn_probability > 0.4 ? '#e11d48' : user.churn_probability > 0.2 ? '#d97706' : '#059669' }}>
+                            <td style={{ padding: '0.6rem 0.4rem', color: '#334155' }}>{user.rfm_raw || user.rfm_score || 'N/A'}</td>
+                            <td style={{ padding: '0.6rem 0.4rem', fontWeight: 800, color: '#4338ca' }}>{user.priority_score ? user.priority_score.toFixed(0) : '—'}</td>
+                            <td style={{ padding: '0.6rem 0.4rem', fontWeight: 700, color: user.churn_probability > 0.4 ? '#be123c' : user.churn_probability > 0.2 ? '#b45309' : '#047857' }}>
                               {user.churn_probability ? `${(user.churn_probability * 100).toFixed(1)}%` : 'N/A'}
                             </td>
                             <td style={{ padding: '0.6rem 0.4rem', textAlign: 'right' }}>
@@ -1023,12 +1012,12 @@ export default function ExecutiveDashboard({
                                 type="button"
                                 onClick={() => openDrawer({
                                   title: '2nd Purchase Welcome Nudge',
-                                  audience: 'New Onboarding',
+                                  audience: 'New',
                                   userId: user.user_id,
                                   driver: 'onboarding completion',
                                   action: 'a ₹50 instant cashback on your 2nd transaction',
                                 })}
-                                style={{ background: 'rgba(79,70,229,0.1)', color: '#4338ca', border: '1px solid rgba(79,70,229,0.2)', padding: '0.3rem 0.65rem', borderRadius: '7px', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}
+                                style={{ background: '#4338ca', color: '#ffffff', border: 'none', padding: '0.32rem 0.68rem', borderRadius: '6px', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer' }}
                               >
                                 Draft Nudge
                               </button>
@@ -1039,11 +1028,11 @@ export default function ExecutiveDashboard({
                     </tbody>
                   </table>
                 </div>
-                <div style={{ padding: '0.75rem 1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', background: '#f8fafc', fontSize: '0.75rem', color: '#64748b' }}>
+                <div style={{ padding: '0.75rem 1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', background: '#f8fafc', fontSize: '0.78rem', color: '#475569' }}>
                   <span>Showing {filteredUsers.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, displayTotal)} of {displayTotal}</span>
                   <div style={{ display: 'flex', gap: '0.4rem' }}>
-                    <button type="button" disabled={currentPage === 1} onClick={() => setCurrentPage((p) => p - 1)} style={{ padding: '0.3rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', cursor: currentPage === 1 ? 'not-allowed' : 'pointer', opacity: currentPage === 1 ? 0.5 : 1 }}>Prev</button>
-                    <button type="button" disabled={currentPage === totalPages} onClick={() => setCurrentPage((p) => p + 1)} style={{ padding: '0.3rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', cursor: currentPage === totalPages ? 'not-allowed' : 'pointer', opacity: currentPage === totalPages ? 0.5 : 1 }}>Next</button>
+                    <button type="button" disabled={currentPage === 1} onClick={() => setCurrentPage((p) => p - 1)} style={{ padding: '0.32rem 0.68rem', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', color: '#0f172a', cursor: currentPage === 1 ? 'not-allowed' : 'pointer', opacity: currentPage === 1 ? 0.5 : 1 }}>Prev</button>
+                    <button type="button" disabled={currentPage === totalPages} onClick={() => setCurrentPage((p) => p + 1)} style={{ padding: '0.32rem 0.68rem', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', color: '#0f172a', cursor: currentPage === totalPages ? 'not-allowed' : 'pointer', opacity: currentPage === totalPages ? 0.5 : 1 }}>Next</button>
                   </div>
                 </div>
               </motion.div>
@@ -1059,46 +1048,46 @@ export default function ExecutiveDashboard({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.72)', backdropFilter: 'blur(6px)', zIndex: 9998, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}
+            style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)', zIndex: 9998, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}
             onClick={() => setSelectedHypothesis(null)}
           >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="hypothesis-modal-title"
               initial={{ scale: 0.96, y: 12 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.96, y: 12 }}
               onClick={(e) => e.stopPropagation()}
-              style={{ background: '#ffffff', width: '100%', maxWidth: '560px', borderRadius: '18px', overflow: 'hidden', border: '1px solid #e2e8f0', boxShadow: '0 24px 50px rgba(15,23,42,0.35)' }}
+              style={{ background: '#ffffff', width: '100%', maxWidth: '560px', borderRadius: '14px', overflow: 'hidden', border: '1px solid #cbd5e1', boxShadow: '0 24px 50px rgba(15,23,42,0.3)' }}
             >
-              <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <div style={{ background: '#4f46e5', color: '#fff', padding: '0.5rem', borderRadius: '10px', display: 'flex' }}><Lightbulb size={18} /></div>
-                  <div>
-                    <div style={{ fontSize: '0.69rem', fontWeight: 700, color: '#4f46e5' }}>Strategic Evidence</div>
-                    <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>{selectedHypothesis.title}</h2>
-                  </div>
+              <div style={{ padding: '1.15rem 1.4rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#4338ca' }}>Strategic Evidence</div>
+                  <h2 id="hypothesis-modal-title" style={{ margin: '0.1rem 0 0', fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>{selectedHypothesis.title}</h2>
                 </div>
-                <button type="button" onClick={() => setSelectedHypothesis(null)} style={{ background: '#e2e8f0', border: 'none', color: '#334155', cursor: 'pointer', width: 30, height: 30, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={16} /></button>
+                <button type="button" onClick={() => setSelectedHypothesis(null)} aria-label="Close hypothesis evidence" style={{ background: '#e2e8f0', border: 'none', color: '#0f172a', cursor: 'pointer', width: 32, height: 32, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={16} /></button>
               </div>
-              <div style={{ padding: '1.35rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                <p style={{ margin: 0, fontSize: '0.9rem', color: '#1e293b', fontWeight: 600, lineHeight: 1.55 }}>{selectedHypothesis.hypothesis}</p>
-                <div style={{ background: '#f8fafc', padding: '0.9rem 1rem', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.35rem', fontWeight: 800, fontSize: '0.8rem', color: '#0f172a' }}>
-                    <ShieldCheck size={16} color="#059669" /> Dataset Evidence
+              <div style={{ padding: '1.3rem 1.4rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <p style={{ margin: 0, fontSize: '0.92rem', color: '#0f172a', fontWeight: 600, lineHeight: 1.55 }}>{selectedHypothesis.hypothesis}</p>
+                <div style={{ borderLeft: '3px solid #047857', paddingLeft: '0.85rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.25rem', fontWeight: 800, fontSize: '0.82rem', color: '#047857' }}>
+                    <ShieldCheck size={16} aria-hidden="true" /> Dataset Evidence
                   </div>
-                  <p style={{ margin: 0, fontSize: '0.8rem', color: '#475569', lineHeight: 1.5 }}>
+                  <p style={{ margin: 0, fontSize: '0.82rem', color: '#334155', lineHeight: 1.5 }}>
                     {selectedHypothesis.evidence || 'Detected as a top churn driver for this cohort.'}
                   </p>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                  <div style={{ padding: '0.75rem', background: '#f0f9ff', borderRadius: '10px', border: '1px solid #bae6fd' }}>
-                    <div style={{ fontSize: '0.67rem', fontWeight: 700, color: '#0369a1' }}>Baseline</div>
-                    <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0c4a6e' }}>{selectedHypothesis.stat || 'N/A'}</div>
+                <dl style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', margin: 0, paddingTop: '0.85rem', borderTop: '1px solid #e2e8f0' }}>
+                  <div>
+                    <dt style={{ fontSize: '0.72rem', fontWeight: 700, color: '#596579' }}>Baseline</dt>
+                    <dd style={{ margin: '0.15rem 0 0', fontSize: '1rem', fontWeight: 800, color: '#0f172a' }}>{selectedHypothesis.stat || 'N/A'}</dd>
                   </div>
-                  <div style={{ padding: '0.75rem', background: '#f0fdf4', borderRadius: '10px', border: '1px solid #bbf7d0' }}>
-                    <div style={{ fontSize: '0.67rem', fontWeight: 700, color: '#15803d' }}>Projected Uplift</div>
-                    <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#064e3b' }}>+{selectedHypothesis.expected_lift_pct || 5}% Retention</div>
+                  <div>
+                    <dt style={{ fontSize: '0.72rem', fontWeight: 700, color: '#596579' }}>Projected Uplift</dt>
+                    <dd style={{ margin: '0.15rem 0 0', fontSize: '1rem', fontWeight: 800, color: '#047857' }}>+{selectedHypothesis.expected_lift_pct || 5}% Retention</dd>
                   </div>
-                </div>
+                </dl>
                 <button
                   type="button"
                   onClick={() => {
@@ -1112,7 +1101,7 @@ export default function ExecutiveDashboard({
                       estImpact: h.expected_lift_pct ? `+${h.expected_lift_pct}% retention` : null,
                     });
                   }}
-                  style={{ width: '100%', padding: '0.72rem', background: '#0f172a', color: '#fff', border: 'none', borderRadius: '10px', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
+                  style={{ width: '100%', padding: '0.7rem', background: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
                 >
                   Approve &amp; Open Campaign Draft
                 </button>
@@ -1122,7 +1111,6 @@ export default function ExecutiveDashboard({
         )}
       </AnimatePresence>
 
-      {/* Campaign & Action Slide-Over Drawer (replaces alert() popups) */}
       <CampaignDrawer
         isOpen={drawerState.open}
         payload={drawerState.payload}

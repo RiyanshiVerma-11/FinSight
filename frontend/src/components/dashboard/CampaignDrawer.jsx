@@ -54,10 +54,14 @@ export default function CampaignDrawer({ isOpen, payload, onClose, onQueueChange
   }, [payload, channel]);
 
   useEffect(() => {
-    if (isOpen) {
-      setQueue(loadCampaignQueue());
-    }
-  }, [isOpen]);
+    if (!isOpen) return;
+    setQueue(loadCampaignQueue());
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   const handleCopy = async () => {
     try {
@@ -120,6 +124,7 @@ export default function CampaignDrawer({ isOpen, payload, onClose, onQueueChange
             transition={{ type: 'spring', stiffness: 320, damping: 32 }}
             onClick={(e) => e.stopPropagation()}
             aria-label="Campaign Drawer"
+            role="complementary"
             style={{
               width: '100%',
               maxWidth: '460px',
@@ -302,7 +307,7 @@ export default function CampaignDrawer({ isOpen, payload, onClose, onQueueChange
                           type="button"
                           onClick={() => handleRemove(item.id)}
                           aria-label={`Remove ${item.title}`}
-                          style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '0.15rem' }}
+                          style={{ background: 'transparent', border: 'none', color: '#596579', cursor: 'pointer', padding: '0.15rem' }}
                         >
                           <Trash2 size={14} />
                         </button>
