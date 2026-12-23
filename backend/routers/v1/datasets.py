@@ -6,6 +6,7 @@ import logging
 import time
 import numpy as np
 import difflib
+import re
 from concurrent.futures import ThreadPoolExecutor
 
 from services.analytics import AnalyticsEngine
@@ -42,58 +43,114 @@ def _fuzzy_match(target: str, candidates: list, threshold: float = 0.8) -> str |
                 best_match = cand
     return best_match if best_score >= threshold else None
 
-def _detect_domain(df: pd.DataFrame) -> str:
-    cols_raw = [f"{c}".lower().strip() for c in df.columns]
-    cols_norm = [c.replace('_', '').replace(' ', '') for c in cols_raw]
-    all_sigs = set(cols_norm) | set(cols_raw)
-    
-    upi_sigs = [
+_DOMAIN_SIGNATURES = {
+    "upi": {
         'txnid', 'txn_id', 'sendervpa', 'sender_vpa', 'receivervpa', 'receiver_vpa',
         'rrn', 'upiid', 'upi_id', 'vpa', 'responsecode', 'response_code',
         'payername', 'payer_name', 'payeename', 'payee_name', 'senderupiid',
         'payervpa', 'payer_vpa', 'payeevpa', 'payee_vpa', 'payeruserid',
         'payer_user_id', 'mcc', 'failurereason', 'failure_reason',
-    ]
-    if sum(1 for s in upi_sigs if s in all_sigs) >= 2: return "upi"
-    
-    tax_sigs = [
+    },
+    "tax": {
         'pan', 'fy', 'incomehead', 'income_head', 'tdsamountinr', 'tds_amount_inr',
         'deductortan', 'deductor_tan', 'section', 'grossamount', 'gross_amount',
         'dateofcredit', 'date_of_credit', 'taxableincome', 'taxable_income',
         'grossamountinr', 'gross_amount_inr', 'deductorname', 'deductor_name',
-    ]
-    if sum(1 for s in tax_sigs if s in all_sigs) >= 2: return "tax"
-    
-    churn_sigs = [
+    },
+    "bank_churn": {
         'exited', 'creditscore', 'credit_score', 'estimatedsalary', 'estimated_salary',
         'numofproducts', 'num_of_products', 'hascrcard', 'has_cr_card',
         'isactivemember', 'is_active_member', 'tenure', 'balance', 'churnflag',
         'churn_flag', 'churn', 'churned', 'attrition',
-    ]
-    if sum(1 for s in churn_sigs if s in all_sigs) >= 2: return "bank_churn"
-    
-    retail_sigs = [
+    },
+    "retail": {
         'invoice', 'invoiceno', 'invoice_no', 'stockcode', 'stock_code',
         'invoicedate', 'invoice_date', 'customerid', 'customer_id',
         'unitprice', 'unit_price', 'quantity',
-    ]
-    if sum(1 for s in retail_sigs if s in all_sigs) >= 2: return "retail"
-        
+    },
+}
+
+_DATE_TOKENS = {'date', 'time', 'ts', 'dob', 'timestamp'}
+_CURRENCY_TOKENS = {
+    'amount', 'price', 'spend', 'salary', 'income', 'tds',
+    'balance', 'revenue', 'inr', 'usd', 'cost', 'ltv',
+}
+_CURRENCY_NON_AMOUNT_TOKENS = {'rate', 'pct', 'ratio', 'count', 'score', 'diversity'}
+_ID_TOKENS = {'id', 'pan', 'tan', 'vpa', 'rrn', 'mcc', 'code'}
+_KNOWN_COMPACT_IDS = {
+    'userid', 'customerid', 'clientid', 'accountid', 'txnid',
+    'orderid', 'memberid', 'payerid', 'payeeid', 'stockcode',
+    'pincode', 'zipcode', 'deductortan', 'sendervpa', 'receivervpa',
+    'payervpa', 'payeevpa', 'upiid', 'payeruserid',
+}
+
+
+def _detect_domain(df: pd.DataFrame) -> str:
+    cols_raw = [f"{c}".lower().strip() for c in df.columns]
+    cols_norm = [c.replace('_', '').replace(' ', '') for c in cols_raw]
+    all_sigs = set(cols_norm) | set(cols_raw)
+
+    for domain_name in ("upi", "tax", "bank_churn", "retail"):
+        if sum(1 for s in _DOMAIN_SIGNATURES[domain_name] if s in all_sigs) >= 2:
+            return domain_name
+
     return "generic"
 
+
+def _tokenize_col_name(col_name: str) -> set[str]:
+    parts = re.findall(r'[A-Z]+(?=[A-Z][a-z]|\d|\b)|[A-Z]?[a-z]+|\d+', str(col_name))
+    return {p.lower() for p in parts if p}
+
+
+def _series_looks_numeric(series: pd.Series) -> bool:
+    if pd.api.types.is_bool_dtype(series):
+        return False
+    if pd.api.types.is_numeric_dtype(series):
+        return True
+    sample = series.dropna()
+    if sample.empty:
+        return False
+    sample_str = sample.astype(str).str.strip().head(50)
+    cleaned = sample_str.str.replace(r'[₹$€£¥,\s]', '', regex=True)
+    numeric = pd.to_numeric(cleaned, errors='coerce')
+    return float(numeric.notna().mean()) >= 0.8
+
+
 def _infer_friendly_dtype(col_name: str, series: pd.Series) -> str:
-    name = str(col_name).lower()
-    if any(k in name for k in ['date', 'time', 'ts', 'created_at', 'dob']):
-        return 'Date'
-    if any(k in name for k in ['amount', 'price', 'spend', 'salary', 'income', 'tds', 'balance', 'revenue', 'inr', 'usd', 'cost', 'ltv']):
-        return 'Currency'
-    if any(k in name for k in ['id', 'pan', 'tan', 'vpa', 'rrn', 'mcc', 'code']):
-        return 'ID'
-    if pd.api.types.is_datetime64_any_dtype(series):
-        return 'Date'
     if pd.api.types.is_bool_dtype(series):
         return 'Flag'
-    if pd.api.types.is_numeric_dtype(series):
+    if pd.api.types.is_datetime64_any_dtype(series):
+        return 'Date'
+
+    name = str(col_name).lower()
+    tokens = _tokenize_col_name(col_name)
+    compact = re.sub(r'[^a-z0-9]', '', name)
+    is_numeric = _series_looks_numeric(series)
+
+    if (
+        tokens & _DATE_TOKENS
+        or ('created' in tokens and 'at' in tokens)
+        or compact.endswith(('date', 'time'))
+        or compact.startswith('date')
+        or 'createdat' in compact
+        or 'timestamp' in compact
+    ):
+        return 'Date'
+
+    if (
+        is_numeric
+        and not (tokens & _CURRENCY_NON_AMOUNT_TOKENS)
+        and (
+            tokens & _CURRENCY_TOKENS
+            or any(k in compact for k in ('amount', 'price', 'spend', 'salary', 'income', 'balance', 'revenue', 'ltv'))
+        )
+    ):
+        return 'Currency'
+
+    if tokens & _ID_TOKENS or compact in _KNOWN_COMPACT_IDS:
+        return 'ID'
+
+    if is_numeric:
         return 'Number'
     return 'Text'
 
@@ -142,10 +199,48 @@ def _build_raw_profile(raw_df: pd.DataFrame) -> dict:
 
 
 def _enrich_dataset_profile(profile: dict, prepared_df: pd.DataFrame) -> dict:
-    col_map = getattr(prepared_df, '_column_mapping', getattr(prepared_df, 'attrs', {}).get('column_mapping', {})) or {}
+    attrs = getattr(prepared_df, 'attrs', {}) or {}
+    col_map = getattr(prepared_df, '_column_mapping', attrs.get('column_mapping', {})) or {}
     clean_map = {str(k): str(v) for k, v in col_map.items()}
+    derived_usage = attrs.get('derived_column_usage', {}) or {}
+    domain = str(
+        attrs.get('domain')
+        or (prepared_df['domain'].iloc[0] if 'domain' in prepared_df.columns and len(prepared_df) > 0 else 'generic')
+    ).lower()
+    domain_sigs = _DOMAIN_SIGNATURES.get(domain, set())
+    leakage_cols = {c.lower() for c in AnalyticsEngine.LEAKAGE_COLUMNS}
+
     for col_info in profile.get("columns_health", []):
-        col_info["mapped_to"] = clean_map.get(col_info["name"], None)
+        col_name = col_info["name"]
+        mapped_target = clean_map.get(col_name, None)
+        col_info["mapped_to"] = mapped_target
+        derived_info = derived_usage.get(col_name)
+        is_domain_sig = (col_name.lower() in domain_sigs) or (normalize_col(col_name) in domain_sigs)
+
+        if mapped_target:
+            col_info["usage_kind"] = "mapped"
+            if mapped_target == "tds_amount" and "tds_rate" in prepared_df.columns:
+                col_info["derived_feature"] = "tds_rate"
+            elif derived_info:
+                col_info["derived_feature"] = derived_info.get("derived_feature")
+        elif derived_info:
+            col_info["usage_kind"] = "derived"
+            col_info["derived_feature"] = derived_info.get("derived_feature")
+            col_info["usage_label"] = derived_info.get("usage_label")
+        elif (
+            col_name in prepared_df.columns
+            and pd.api.types.is_numeric_dtype(prepared_df[col_name])
+            and col_name.lower() not in leakage_cols
+            and not col_name.endswith(('_raw', '_extra'))
+        ):
+            col_info["usage_kind"] = "numeric_feature"
+            col_info["usage_label"] = "Direct ML Feature"
+        elif col_name.lower() in leakage_cols or col_info.get("data_type") == "ID":
+            col_info["usage_kind"] = "identifier"
+            col_info["usage_label"] = "Domain ID · Excluded from ML" if is_domain_sig else "ID · Excluded from ML"
+        else:
+            col_info["usage_kind"] = "metadata"
+            col_info["usage_label"] = "Domain detection only" if is_domain_sig else "Metadata · Not modeled"
 
     unique_users = int(prepared_df['user_id'].nunique()) if 'user_id' in prepared_df.columns else 0
     date_range = None
@@ -222,7 +317,8 @@ TAX_MAPPING = {
     'user_id': ['user_id', 'pan', 'tan', 'customer_id'],
     'timestamp': ['date_of_credit', 'date_of_payment', 'timestamp', 'date', 'credit_date', 'payment_date'],
     'amount': ['gross_amount_inr', 'gross_amount', 'amount', 'income', 'taxable_income'],
-    'description': ['deductor_name', 'income_head', 'description', 'section']
+    'description': ['deductor_name', 'income_head', 'description', 'section'],
+    'tds_amount': ['tds_amount_inr', 'tds_amount', 'tds'],
 }
 
 BANK_CHURN_MAPPING = {
@@ -440,6 +536,9 @@ def _clean_and_post_process_df(df: pd.DataFrame, domain: str) -> pd.DataFrame:
     # 10. Summary expansion logic
     _is_summary_data = ('timestamp' not in df.columns and 'tenure_months' in df.columns) or ('_is_summary' in df.columns and bool(df['_is_summary'].any()))
     if _is_summary_data and not ('_is_summary' in df.columns and bool(df['_is_summary'].any())):
+        saved_attrs = dict(getattr(df, 'attrs', {}) or {})
+        saved_col_map = getattr(df, '_column_mapping', None)
+        saved_skip_desc = getattr(df, '_skip_description', False)
         now = pd.Timestamp('2024-05-10')
         raw_tenure = pd.to_numeric(df['tenure_months'], errors='coerce').fillna(1)
         actual_months = (raw_tenure * 12).clip(lower=6) if raw_tenure.max() <= 25 else raw_tenure.clip(lower=6)
@@ -465,6 +564,10 @@ def _clean_and_post_process_df(df: pd.DataFrame, domain: str) -> pd.DataFrame:
         df['timestamp'] = pd.to_datetime(df['timestamp'], errors='coerce')
         df['amount'] = pd.to_numeric(df['amount'], errors='coerce').fillna(100)
         df['_is_summary'] = True
+        df.attrs.update(saved_attrs)
+        if saved_col_map is not None:
+            df._column_mapping = saved_col_map
+        df._skip_description = saved_skip_desc
         
     # 11. Invoice Cancellation filter
     if 'Invoice' in df.columns:
@@ -502,6 +605,7 @@ def _prepare_upi_df(df: pd.DataFrame, custom_mapping: dict | None = None) -> pd.
 
 def _prepare_tax_df(df: pd.DataFrame, custom_mapping: dict | None = None) -> pd.DataFrame:
     col_norm_map = {normalize_col(c): c for c in df.columns}
+    derived_usage = {}
     
     # Identify user_id column first (custom override takes priority)
     user_col = None
@@ -521,27 +625,51 @@ def _prepare_tax_df(df: pd.DataFrame, custom_mapping: dict | None = None) -> pd.
         if ih_col and ih_col in df.columns:
             income_diversity = df.groupby(user_col)[ih_col].nunique().rename('income_diversity')
             df = df.merge(income_diversity, on=user_col, how='left')
+            derived_usage[ih_col] = {
+                "usage_kind": "derived",
+                "derived_feature": "income_diversity",
+                "usage_label": "Income Source Diversity",
+            }
             
         sec_col = col_norm_map.get(normalize_col('section'))
         if sec_col and sec_col in df.columns:
             section_count = df.groupby(user_col)[sec_col].nunique().rename('section_count')
             df = df.merge(section_count, on=user_col, how='left')
+            derived_usage[sec_col] = {
+                "usage_kind": "derived",
+                "derived_feature": "section_count",
+                "usage_label": "TDS Section Coverage",
+            }
             
         q_col = col_norm_map.get(normalize_col('quarter'))
         if q_col and q_col in df.columns:
             quarter_activity = df.groupby(user_col)[q_col].nunique().rename('quarters_active')
             df = df.merge(quarter_activity, on=user_col, how='left')
+            derived_usage[q_col] = {
+                "usage_kind": "derived",
+                "derived_feature": "quarters_active",
+                "usage_label": "Active Quarters",
+            }
 
     df = _map_domain_columns(df, TAX_MAPPING, custom_mapping=custom_mapping)
     
-    # Calculate TDS rate using the normalized amount column
-    tds_col = col_norm_map.get(normalize_col('tds_amount_inr'))
-    if tds_col and tds_col in df.columns:
-        df['tds_amount'] = pd.to_numeric(df[tds_col], errors='coerce').fillna(0)
+    # Calculate TDS rate using the normalized tds_amount and amount columns
+    if 'tds_amount' in df.columns:
+        df['tds_amount'] = pd.to_numeric(df['tds_amount'], errors='coerce').fillna(0)
         if 'amount' in df.columns:
             df['tds_rate'] = df['tds_amount'] / (pd.to_numeric(df['amount'], errors='coerce').fillna(1).clip(lower=1))
+    else:
+        tds_col = col_norm_map.get(normalize_col('tds_amount_inr'))
+        if tds_col and tds_col in df.columns:
+            df['tds_amount'] = pd.to_numeric(df[tds_col], errors='coerce').fillna(0)
+            if tds_col != 'tds_amount':
+                df = df.drop(columns=[tds_col])
+            if 'amount' in df.columns:
+                df['tds_rate'] = df['tds_amount'] / (pd.to_numeric(df['amount'], errors='coerce').fillna(1).clip(lower=1))
             
     df['domain'] = 'tax'
+    df.attrs['derived_column_usage'] = derived_usage
+    df.attrs['domain'] = 'tax'
     return _clean_and_post_process_df(df, 'tax')
 
 def _prepare_bank_churn_df(df: pd.DataFrame, custom_mapping: dict | None = None) -> pd.DataFrame:

@@ -8,13 +8,65 @@ const MAPPING_LABELS = {
   amount: { label: 'Spend Amount', desc: 'Used for total spend & value at risk' },
   description: { label: 'Merchant / Item', desc: 'Product or payee breakdown' },
   status: { label: 'Success / Failure', desc: 'Spots failed payment friction' },
+  tds_amount: { label: 'Tax Deductions (TDS & Rate)', desc: 'Used for TDS amount & effective TDS rate' },
   target_churn: { label: 'Left Flag', desc: 'Known churn label' },
   credit_score: { label: 'Credit Score', desc: 'Account financial health' },
   estimated_salary: { label: 'Estimated Income', desc: 'Income tier' },
   tenure_months: { label: 'Account Age', desc: 'Months active' },
   frequency: { label: 'Order Count', desc: 'How often they transact' },
   monetary: { label: 'Total Spend', desc: 'Cumulative value' },
+  is_active: { label: 'Active Member Flag', desc: 'Account engagement indicator' },
+  has_cr_card: { label: 'Credit Card Flag', desc: 'Card ownership indicator' },
+  age: { label: 'Customer Age', desc: 'Demographic feature' },
+  unit_price: { label: 'Unit Price', desc: 'Used to compute line-item spend' },
+  quantity: { label: 'Item Quantity', desc: 'Used to compute line-item spend' },
+  geography: { label: 'Region (text metadata)', desc: 'Account region metadata' },
+  gender: { label: 'Gender (text metadata)', desc: 'Account demographic metadata' },
 };
+
+function resolveColumnMeaning(col) {
+  const mappedInfo = col.mapped_to ? MAPPING_LABELS[col.mapped_to] : null;
+  if (mappedInfo) {
+    return {
+      text: mappedInfo.label,
+      color: '#047857',
+      fontWeight: 700,
+    };
+  }
+  if (col.mapped_to) {
+    return {
+      text: col.mapped_to.replace(/_/g, ' '),
+      color: '#047857',
+      fontWeight: 700,
+    };
+  }
+  if (col.usage_kind === 'derived' && col.usage_label) {
+    return {
+      text: `Derived → ${col.usage_label}`,
+      color: '#4338ca',
+      fontWeight: 700,
+    };
+  }
+  if (col.usage_kind === 'numeric_feature') {
+    return {
+      text: col.usage_label || 'Direct ML Feature',
+      color: '#0369a1',
+      fontWeight: 700,
+    };
+  }
+  if (col.usage_kind === 'identifier' || col.usage_kind === 'metadata') {
+    return {
+      text: col.usage_label || 'Not modeled',
+      color: '#64748b',
+      fontWeight: 500,
+    };
+  }
+  return {
+    text: 'Extra attribute',
+    color: '#596579',
+    fontWeight: 500,
+  };
+}
 
 const TYPE_STYLES = {
   Date: { bg: 'rgba(67,56,202,0.09)', color: '#4338ca' },
@@ -59,6 +111,40 @@ export default function DatasetDrawer({ isOpen, onClose, datasetLabel, data }) {
         missing_pct: 0,
         mapped_to: null,
       }));
+  const derivedColumns = columnsHealth.filter(
+    (col) => col.usage_kind === 'derived' && col.usage_label
+  );
+  const directNumericColumns = columnsHealth.filter(
+    (col) => col.usage_kind === 'numeric_feature' && col.usage_label
+  );
+  const signalRows = [
+    ...mappingEntries.map(([rawCol, target]) => ({
+      key: `mapped-${rawCol}`,
+      source: rawCol,
+      target: MAPPING_LABELS[target]?.label || target.replace(/_/g, ' '),
+      color: '#047857',
+    })),
+    ...derivedColumns.map((col) => ({
+      key: `derived-${col.name}`,
+      source: `${col.name} (derived)`,
+      target: col.usage_label,
+      color: '#4338ca',
+    })),
+    ...directNumericColumns.map((col) => ({
+      key: `numeric-${col.name}`,
+      source: col.name,
+      target: col.usage_label,
+      color: '#0369a1',
+    })),
+  ];
+  if (!s?.is_summary_data && signalRows.length > 0) {
+    signalRows.push({
+      key: 'derived-gap_days',
+      source: 'gap_days (derived)',
+      target: 'Days Between Payments',
+      color: '#4338ca',
+    });
+  }
 
   return (
     <AnimatePresence>
@@ -129,29 +215,17 @@ export default function DatasetDrawer({ isOpen, onClose, datasetLabel, data }) {
                 <p style={{ margin: '0 0 0.6rem', fontSize: '0.76rem', color: '#475569' }}>
                   Columns from your file were automatically matched to FinSight tracking signals:
                 </p>
-                {mappingEntries.length > 0 ? (
+                {signalRows.length > 0 ? (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.45rem 0.9rem' }}>
-                    {mappingEntries.map(([rawCol, target]) => {
-                      const info = MAPPING_LABELS[target] || { label: target.replace(/_/g, ' '), desc: '' };
-                      return (
-                        <div key={rawCol} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', padding: '0.32rem 0', borderBottom: '1px solid #eef2f6' }}>
-                          <code style={{ background: '#f1f5f9', color: '#0f172a', padding: '0.12rem 0.4rem', borderRadius: '4px', fontWeight: 700, fontSize: '0.74rem' }}>
-                            {rawCol}
-                          </code>
-                          <ArrowRight size={12} color="#596579" aria-hidden="true" />
-                          <span style={{ fontWeight: 700, color: '#047857' }}>{info.label}</span>
-                        </div>
-                      );
-                    })}
-                    {!s?.is_summary_data && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', padding: '0.32rem 0', borderBottom: '1px solid #eef2f6' }}>
+                    {signalRows.map((item) => (
+                      <div key={item.key} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', padding: '0.32rem 0', borderBottom: '1px solid #eef2f6' }}>
                         <code style={{ background: '#f1f5f9', color: '#0f172a', padding: '0.12rem 0.4rem', borderRadius: '4px', fontWeight: 700, fontSize: '0.74rem' }}>
-                          gap_days (derived)
+                          {item.source}
                         </code>
                         <ArrowRight size={12} color="#596579" aria-hidden="true" />
-                        <span style={{ fontWeight: 700, color: '#4338ca' }}>Days Between Payments</span>
+                        <span style={{ fontWeight: 700, color: item.color }}>{item.target}</span>
                       </div>
-                    )}
+                    ))}
                   </div>
                 ) : (
                   <p style={{ margin: 0, fontSize: '0.76rem', color: '#596579' }}>
@@ -241,7 +315,7 @@ export default function DatasetDrawer({ isOpen, onClose, datasetLabel, data }) {
                     <tbody>
                       {columnsHealth.map((col) => {
                         const typeStyle = TYPE_STYLES[col.data_type] || TYPE_STYLES.Text;
-                        const mappedInfo = col.mapped_to ? MAPPING_LABELS[col.mapped_to] : null;
+                        const meaning = resolveColumnMeaning(col);
                         const hasMissing = col.missing_pct > 0;
                         return (
                           <tr key={col.name} style={{ borderBottom: '1px solid #eef2f6' }}>
@@ -251,8 +325,8 @@ export default function DatasetDrawer({ isOpen, onClose, datasetLabel, data }) {
                                 {col.data_type}
                               </span>
                             </td>
-                            <td style={{ padding: '0.52rem 0.5rem', color: mappedInfo ? '#047857' : '#596579', fontWeight: mappedInfo ? 700 : 500 }}>
-                              {mappedInfo ? mappedInfo.label : 'Extra attribute'}
+                            <td style={{ padding: '0.52rem 0.5rem', color: meaning.color, fontWeight: meaning.fontWeight }}>
+                              {meaning.text}
                             </td>
                             <td style={{ padding: '0.52rem 0.5rem', textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: hasMissing ? '#b45309' : '#047857' }}>
                               {col.missing_pct}%
