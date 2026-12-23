@@ -1,7 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
-  Users, Activity, ShieldAlert, RefreshCw,
+  Users, Activity, RefreshCw,
   Database, Download, Upload, FlaskConical,
   Brain, Zap, FileText, LayoutDashboard, Award, AlertTriangle, Info, ChevronDown, Eye
 } from 'lucide-react';
@@ -9,7 +9,6 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import confetti from 'canvas-confetti';
 
-import { getRiskThresholds } from '../../utils/formatters';
 import { APP_VERSION } from '../../utils/constants';
 import ShapModal from '../dashboard/ShapModal';
 import ModelIntelligenceGuide from '../dashboard/ModelIntelligenceGuide';
@@ -29,8 +28,8 @@ const NAV_ITEMS = [
   { id: 'overview', label: 'Deep Analysis', icon: LayoutDashboard, desc: 'Charts & trends' },
   { id: 'experiments', label: 'A/B Tests', icon: FlaskConical, desc: 'Ideas to test' },
   { id: 'explainability', label: 'Why Customers Leave', icon: Brain, desc: 'Top reasons & trust' },
-  { id: 'simulation', label: 'Action Playbook', icon: Zap, desc: 'Offers & what-if tests' },
-  { id: 'users', label: 'Customer List', icon: Users, desc: 'Who to contact first' }
+  { id: 'simulation', label: 'Action Playbook', icon: Zap, desc: 'Recommendations & what-if tests' },
+  { id: 'users', label: 'Customer List', icon: Users, desc: 'Priority accounts to contact' }
 ];
 
 const FALLBACK_DATASET_DESCS = {
@@ -50,12 +49,18 @@ export default function DashboardLayout({
   const [showGuide, setShowGuide] = useState(false);
   const [showInsightBanner, setShowInsightBanner] = useState(false);
   const [segmentFilter, setSegmentFilter] = useState(null);
+  const [actionAccountFilter, setActionAccountFilter] = useState(null);
   const [campaignQueueCount, setCampaignQueueCount] = useState(() => loadCampaignQueue().length);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [datasetMenuOpen, setDatasetMenuOpen] = useState(false);
   const [showDatasetDrawer, setShowDatasetDrawer] = useState(false);
   const exportMenuRef = useRef(null);
   const datasetMenuRef = useRef(null);
+
+  const datasetContextKey = `${selectedDataset || ''}:${isUploaded ? 'up' : 'local'}:${data?.summary?.domain || ''}:${data?.summary?.total_users || 0}`;
+  const activeActionFilter = actionAccountFilter && actionAccountFilter.datasetKey === datasetContextKey
+    ? actionAccountFilter
+    : null;
 
   useEffect(() => {
     if (!exportMenuOpen && !datasetMenuOpen) return;
@@ -582,7 +587,20 @@ export default function DashboardLayout({
               )}
 
               {activeTab === 'simulation' && (
-                <SimulationTab s={s} segChurn={segChurn} setGlobalSimResult={setGlobalSimResult} fetchLlmHypotheses={fetchLlmHypotheses} llmLoading={llmLoading} llmHypotheses={llmHypotheses} />
+                <SimulationTab
+                  s={s}
+                  users={data?.users || []}
+                  segChurn={segChurn}
+                  setGlobalSimResult={setGlobalSimResult}
+                  fetchLlmHypotheses={fetchLlmHypotheses}
+                  llmLoading={llmLoading}
+                  llmHypotheses={llmHypotheses}
+                  onViewAccounts={(filterPayload) => {
+                    setSegmentFilter(null);
+                    setActionAccountFilter({ ...filterPayload, datasetKey: datasetContextKey });
+                    setActiveTab('users');
+                  }}
+                />
               )}
 
               {activeTab === 'users' && (
@@ -605,6 +623,8 @@ export default function DashboardLayout({
                   churnPct={churnPct}
                   segmentFilter={segmentFilter}
                   onClearSegmentFilter={() => setSegmentFilter(null)}
+                  customAccountFilter={activeActionFilter}
+                  onClearCustomFilter={() => setActionAccountFilter(null)}
                 />
               )}
 

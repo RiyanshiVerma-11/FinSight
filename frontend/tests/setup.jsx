@@ -3,6 +3,8 @@ import 'vitest-canvas-mock';
 import { vi } from 'vitest';
 import React from 'react';
 
+globalThis.React = React;
+
 // ── Strict Recharts Mock ──
 vi.mock('recharts', () => {
   const DummyChart = ({ children }) => <svg data-testid="recharts-svg">{children}</svg>;
