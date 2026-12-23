@@ -2359,17 +2359,16 @@ class AnalyticsEngine:
             
             # Descriptive Insight Generation
             if risk_diff > 12:
-                insight = f"High churn correlation ({risk_diff:+.1f}% vs avg). Likely 'One-off' gift buyers."
+                insight = f"Higher leaving risk ({risk_diff:+.1f}% vs avg). Needs follow-up."
                 risk_level = "High"
             elif risk_diff < -12:
-                # Add more professional tone
                 if abs(risk_diff) > 40:
-                    insight = f"Strategic Anchor ({abs(risk_diff):.1f}% lower risk). Critical for long-term retention."
+                    insight = f"Top retention driver ({abs(risk_diff):.1f}% lower risk). Customers stay loyal here."
                 else:
-                    insight = f"Healthy Retention Signal ({abs(risk_diff):.1f}% lower risk). Core recurring product."
+                    insight = f"Lower leaving risk ({abs(risk_diff):.1f}% below avg). Strong repeat usage."
                 risk_level = "Low"
             else:
-                insight = "Neutral behavioral footprint."
+                insight = "Matches average customer risk."
                 risk_level = "Neutral"
                 
             overall.append({
@@ -2789,53 +2788,6 @@ class AnalyticsEngine:
             })
 
         return hypotheses[:3]
-
-    def analyze_product_mix(self, df, churn_results):
-        if 'product' not in df.columns:
-            return {'by_segment': {}, 'overall': []}
-            
-        merged = df.merge(churn_results[['user_id', 'churn_probability']], on='user_id', how='left')
-        avg_churn = merged['churn_probability'].mean()
-        
-        by_segment = {}
-        overall = []
-        
-        products = merged['product'].unique()
-        for p in products:
-            p_data = merged[merged['product'] == p]
-            p_count_total = len(p_data)
-            p_churn = p_data['churn_probability'].mean()
-            risk_diff = (p_churn - avg_churn) * 100
-            
-            # Descriptive Insight Generation
-            if risk_diff > 12:
-                insight = f"High churn correlation ({risk_diff:+.1f}% vs avg). At-risk product category."
-                risk_level = "High"
-            elif risk_diff < -12:
-                # Add more professional tone
-                if abs(risk_diff) > 40:
-                    insight = f"Strategic Anchor ({abs(risk_diff):.1f}% lower risk). Critical for long-term retention."
-                else:
-                    insight = f"Healthy Retention Signal ({abs(risk_diff):.1f}% lower risk). Core recurring product."
-                risk_level = "Low"
-            else:
-                insight = "Neutral behavioral footprint."
-                risk_level = "Neutral"
-                
-            overall.append({
-                'product': p,
-                'count': p_count_total,
-                'risk_insight': insight,
-                'risk_level': risk_level,
-                'risk_diff': float(risk_diff)
-            })
-            
-        overall.sort(key=lambda x: (abs(x.get('risk_diff', 0)), x['count']), reverse=True)
-
-        return {
-            'by_segment': by_segment,
-            'overall': overall,
-        }
 
     def build_cohort_matrix(self, df):
         """Monthly cohort retention heatmap data."""

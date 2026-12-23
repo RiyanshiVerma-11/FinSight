@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight } from 'lucide-react';
 import FormulaTooltip from '../ui/FormulaTooltip';
 import { formatCurrency } from '../../utils/formatters';
+import { getDomainUi } from '../../utils/constants';
 
 export default function MetricCards({
   totalUsers,
@@ -15,6 +16,7 @@ export default function MetricCards({
   domain = 'generic'
 }) {
   const isTax = domain === 'tax';
+  const domainUi = getDomainUi(domain);
   const projectionDays = isTax ? 365 : 90;
   const numericChurn = Number(churnPct) || 0;
   const churnTargetGap = (numericChurn - 5.0).toFixed(1);
@@ -32,8 +34,8 @@ export default function MetricCards({
       label: 'Total Customers',
       value: totalUsers.toLocaleString(),
       accent: '#4338ca',
-      note: `${domain === 'generic' ? 'All' : domain.toUpperCase()} customers checked`,
-      logic: `We checked ${totalUsers.toLocaleString()} unique customers in your data.`
+      note: `${domainUi.label} checked`,
+      logic: `We checked ${totalUsers.toLocaleString()} unique ${domainUi.customerPlural} in your data.`
     },
     {
       id: 'risk',

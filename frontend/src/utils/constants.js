@@ -176,3 +176,67 @@ export const FEATURE_LABELS = {
   'rfm_score': 'Loyalty Score',
   'rfm score': 'Loyalty Score',
 };
+
+export const DOMAIN_UI_CONFIG = {
+  upi: {
+    label: 'UPI & Payment Logs',
+    breakdownTitle: 'Top Payees & Merchants by Risk',
+    breakdownBadge: 'PAYEE INSIGHTS',
+    breakdownDesc: 'Ranks the most frequent payees and merchants and highlights which ones attract higher-risk or loyal payers.',
+    entityColumn: 'Payee / Merchant',
+    countColumn: 'Payers',
+    avgActivityLabel: 'Avg Payments',
+    customerSingular: 'payer',
+    customerPlural: 'payers',
+  },
+  tax: {
+    label: 'Tax / Form 26AS Records',
+    breakdownTitle: 'Top Deductors & Income Sources',
+    breakdownBadge: 'DEDUCTOR INSIGHTS',
+    breakdownDesc: 'Ranks top TDS deductors and income sources and shows which ones associate with higher or lower retention risk.',
+    entityColumn: 'Deductor / Source',
+    countColumn: 'Taxpayers',
+    avgActivityLabel: 'Avg Credits',
+    customerSingular: 'taxpayer',
+    customerPlural: 'taxpayers',
+  },
+  retail: {
+    label: 'Retail Transactional Data',
+    breakdownTitle: 'Top Products Correlated with Churn',
+    breakdownBadge: 'AI INSIGHTS',
+    breakdownDesc: 'Ranks top products by unique shoppers and highlights which items attract higher-risk or repeat buyers.',
+    entityColumn: 'Product Name',
+    countColumn: 'Buyers',
+    avgActivityLabel: 'Avg Orders',
+    customerSingular: 'shopper',
+    customerPlural: 'shoppers',
+  },
+  bank_churn: {
+    label: 'Banking Customer Accounts',
+    breakdownTitle: 'Top Account Types by Risk',
+    breakdownBadge: 'ACCOUNT INSIGHTS',
+    breakdownDesc: 'Highlights key account categories and how strongly each correlates with customer attrition.',
+    entityColumn: 'Account Category',
+    countColumn: 'Accounts',
+    avgActivityLabel: 'Avg Products',
+    customerSingular: 'account holder',
+    customerPlural: 'account holders',
+  },
+  generic: {
+    label: 'Customer Activity Logs',
+    breakdownTitle: 'Top Categories & Items by Risk',
+    breakdownBadge: 'CATEGORY INSIGHTS',
+    breakdownDesc: 'Ranks your top categories or items by unique customers and highlights which ones link to higher leaving risk.',
+    entityColumn: 'Category / Item',
+    countColumn: 'Customers',
+    avgActivityLabel: 'Avg Activity',
+    customerSingular: 'customer',
+    customerPlural: 'customers',
+  },
+};
+
+export function getDomainUi(domain) {
+  const key = String(domain || 'generic').toLowerCase();
+  if (key === 'banking') return DOMAIN_UI_CONFIG.bank_churn;
+  return DOMAIN_UI_CONFIG[key] || DOMAIN_UI_CONFIG.generic;
+}

@@ -92,9 +92,19 @@ export const useLlmHypotheses = (options) => {
 
 export const useFileUpload = (options) => {
   return useMutation({
-    mutationFn: async (file) => {
+    mutationFn: async (input) => {
       const fd = new FormData();
-      fd.append('file', file);
+      if (input instanceof File) {
+        fd.append('file', input);
+      } else {
+        fd.append('file', input.file);
+        if (input.columnMapping && Object.keys(input.columnMapping).length > 0) {
+          fd.append('column_mapping', JSON.stringify(input.columnMapping));
+        }
+        if (input.domainOverride && input.domainOverride !== 'auto') {
+          fd.append('domain_override', input.domainOverride);
+        }
+      }
       const { data } = await axios.post(`${API_URL}/analyze`, fd);
       return data;
     },

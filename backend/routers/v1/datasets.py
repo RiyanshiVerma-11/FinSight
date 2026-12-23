@@ -164,23 +164,42 @@ def _enrich_dataset_profile(profile: dict, prepared_df: pd.DataFrame) -> dict:
     profile["unique_users"] = unique_users
     profile["date_range"] = date_range
     profile["column_mapping"] = clean_map
+    profile["canonical_mapping"] = {target: src for src, target in clean_map.items()}
     return profile
 
 
-def _prepare_data_df(df: pd.DataFrame) -> pd.DataFrame:
+_VALID_DOMAINS = {"upi", "tax", "retail", "bank_churn", "generic"}
+
+
+def _prepare_data_df(
+    df: pd.DataFrame,
+    custom_mapping: dict | None = None,
+    domain_override: str | None = None,
+) -> pd.DataFrame:
     raw_profile = _build_raw_profile(df)
-    domain = _detect_domain(df)
-    logger.info(f"🔍 Domain detected: {domain.upper()}")
-    if domain == "upi":
-        prepared = _prepare_upi_df(df)
-    elif domain == "tax":
-        prepared = _prepare_tax_df(df)
-    elif domain == "bank_churn":
-        prepared = _prepare_bank_churn_df(df)
-    elif domain == "retail":
-        prepared = _prepare_retail_df(df)
+    clean_domain = (domain_override or "").strip().lower()
+    if clean_domain in _VALID_DOMAINS:
+        domain = clean_domain
+        logger.info(f"🔧 Domain overridden by user: {domain.upper()}")
     else:
-        prepared = _prepare_generic_df(df)
+        domain = _detect_domain(df)
+        logger.info(f"🔍 Domain detected: {domain.upper()}")
+
+    cleaned_override = {
+        str(k): (str(v) if v is not None else "")
+        for k, v in (custom_mapping or {}).items()
+    } or None
+
+    if domain == "upi":
+        prepared = _prepare_upi_df(df, custom_mapping=cleaned_override)
+    elif domain == "tax":
+        prepared = _prepare_tax_df(df, custom_mapping=cleaned_override)
+    elif domain == "bank_churn":
+        prepared = _prepare_bank_churn_df(df, custom_mapping=cleaned_override)
+    elif domain == "retail":
+        prepared = _prepare_retail_df(df, custom_mapping=cleaned_override)
+    else:
+        prepared = _prepare_generic_df(df, custom_mapping=cleaned_override)
     prepared.attrs['dataset_profile'] = _enrich_dataset_profile(raw_profile, prepared)
     return prepared
 
@@ -246,17 +265,37 @@ GENERIC_MAPPING = {
     'description': ['Description', 'description', 'Product', 'product', 'ProductDescription', 'payee_name', 'merchant', 'receiver_name', 'txn_type', 'remarks']
 }
 
-def _map_domain_columns(df: pd.DataFrame, mapping_dict: dict) -> pd.DataFrame:
+def _map_domain_columns(
+    df: pd.DataFrame,
+    mapping_dict: dict,
+    custom_mapping: dict | None = None,
+) -> pd.DataFrame:
     df = df.copy()
     current_cols = list(df.columns)
     found_mapping = {}
     used_raw_cols = set()
-    
+    explicit_targets = set()
+    skip_description = False
+
+    # Priority 0: Explicit user column overrides ({target_field: source_column})
+    if custom_mapping:
+        for target, raw_col in custom_mapping.items():
+            explicit_targets.add(target)
+            if not raw_col:
+                if target == 'description':
+                    skip_description = True
+                continue
+            if raw_col in current_cols and raw_col not in used_raw_cols:
+                found_mapping[raw_col] = target
+                used_raw_cols.add(raw_col)
+
     col_norm_map = {normalize_col(c): c for c in current_cols}
     
     # Priority 1: Core fields (user_id, timestamp, amount)
     core_fields = ['user_id', 'timestamp', 'amount']
     for target in core_fields:
+        if target in explicit_targets:
+            continue
         if target in mapping_dict:
             candidates = mapping_dict[target]
             matched = False
@@ -279,7 +318,7 @@ def _map_domain_columns(df: pd.DataFrame, mapping_dict: dict) -> pd.DataFrame:
                         
     # Priority 2: Other fields
     for target, candidates in mapping_dict.items():
-        if target in core_fields:
+        if target in core_fields or target in explicit_targets:
             continue
         matched = False
         for cand in candidates:
@@ -324,6 +363,7 @@ def _map_domain_columns(df: pd.DataFrame, mapping_dict: dict) -> pd.DataFrame:
     # Store column mapping in attrs and custom property
     df.attrs['column_mapping'] = found_mapping
     df._column_mapping = found_mapping
+    df._skip_description = skip_description
     return df
 
 def _clean_and_post_process_df(df: pd.DataFrame, domain: str) -> pd.DataFrame:
@@ -355,7 +395,7 @@ def _clean_and_post_process_df(df: pd.DataFrame, domain: str) -> pd.DataFrame:
             df['target_churn'] = pd.to_numeric(df['target_churn'], errors='coerce').fillna(0).astype(int)
             
     # 5. Fallback description mapping (strictly avoided for bank_churn)
-    if domain != 'bank_churn':
+    if domain != 'bank_churn' and 'description' not in df.columns and not getattr(df, '_skip_description', False):
         desc_cols = ['Description', 'description', 'Product', 'product', 'ProductDescription', 'payee_name', 'merchant', 'receiver_name']
         for c in desc_cols:
             if c in df.columns and c != 'description':
@@ -453,23 +493,27 @@ def _clean_and_post_process_df(df: pd.DataFrame, domain: str) -> pd.DataFrame:
         
     return df
 
-def _prepare_upi_df(df: pd.DataFrame) -> pd.DataFrame:
-    df = _map_domain_columns(df, UPI_MAPPING)
+def _prepare_upi_df(df: pd.DataFrame, custom_mapping: dict | None = None) -> pd.DataFrame:
+    df = _map_domain_columns(df, UPI_MAPPING, custom_mapping=custom_mapping)
     if 'status' in df.columns:
         df['is_failure'] = df['status'].astype(str).str.upper().isin(['FAILURE', 'FAILED', 'ERR', '0']).astype(int)
     df['domain'] = 'upi'
     return _clean_and_post_process_df(df, 'upi')
 
-def _prepare_tax_df(df: pd.DataFrame) -> pd.DataFrame:
+def _prepare_tax_df(df: pd.DataFrame, custom_mapping: dict | None = None) -> pd.DataFrame:
     col_norm_map = {normalize_col(c): c for c in df.columns}
     
-    # Identify user_id column first (e.g. pan, customer_id, user_id)
+    # Identify user_id column first (custom override takes priority)
     user_col = None
-    for cand in ['user_id', 'pan', 'tan', 'customer_id']:
-        cand_norm = normalize_col(cand)
-        if cand_norm in col_norm_map:
-            user_col = col_norm_map[cand_norm]
-            break
+    override_uid = (custom_mapping or {}).get('user_id')
+    if override_uid and override_uid in df.columns:
+        user_col = override_uid
+    else:
+        for cand in ['user_id', 'pan', 'tan', 'customer_id']:
+            cand_norm = normalize_col(cand)
+            if cand_norm in col_norm_map:
+                user_col = col_norm_map[cand_norm]
+                break
 
     # Calculate tax diversity/count features using the original user column name BEFORE renaming/merging
     if user_col:
@@ -488,7 +532,7 @@ def _prepare_tax_df(df: pd.DataFrame) -> pd.DataFrame:
             quarter_activity = df.groupby(user_col)[q_col].nunique().rename('quarters_active')
             df = df.merge(quarter_activity, on=user_col, how='left')
 
-    df = _map_domain_columns(df, TAX_MAPPING)
+    df = _map_domain_columns(df, TAX_MAPPING, custom_mapping=custom_mapping)
     
     # Calculate TDS rate using the normalized amount column
     tds_col = col_norm_map.get(normalize_col('tds_amount_inr'))
@@ -500,11 +544,11 @@ def _prepare_tax_df(df: pd.DataFrame) -> pd.DataFrame:
     df['domain'] = 'tax'
     return _clean_and_post_process_df(df, 'tax')
 
-def _prepare_bank_churn_df(df: pd.DataFrame) -> pd.DataFrame:
+def _prepare_bank_churn_df(df: pd.DataFrame, custom_mapping: dict | None = None) -> pd.DataFrame:
     col_norm_map = {normalize_col(c): c for c in df.columns}
     
     # 1. Map columns using BANK_CHURN_MAPPING
-    df = _map_domain_columns(df, BANK_CHURN_MAPPING)
+    df = _map_domain_columns(df, BANK_CHURN_MAPPING, custom_mapping=custom_mapping)
     
     # Convert tenure (years) to months if raw max is low (<= 25)
     if 'tenure_months' in df.columns:
@@ -553,6 +597,8 @@ def _prepare_bank_churn_df(df: pd.DataFrame) -> pd.DataFrame:
     # 5. Compute monetary & amount
     if 'monetary' in df.columns:
         df['monetary'] = pd.to_numeric(df['monetary'], errors='coerce').fillna(100.0).astype(float)
+    elif 'amount' in df.columns:
+        df['monetary'] = pd.to_numeric(df['amount'], errors='coerce').fillna(100.0).astype(float)
     else:
         df['monetary'] = 500.0
     df['amount'] = df['monetary']
@@ -573,13 +619,13 @@ def _prepare_bank_churn_df(df: pd.DataFrame) -> pd.DataFrame:
     result['tenure'] = result.get('tenure_months', 72.0)
     return result
 
-def _prepare_retail_df(df: pd.DataFrame) -> pd.DataFrame:
-    df = _map_domain_columns(df, RETAIL_MAPPING)
+def _prepare_retail_df(df: pd.DataFrame, custom_mapping: dict | None = None) -> pd.DataFrame:
+    df = _map_domain_columns(df, RETAIL_MAPPING, custom_mapping=custom_mapping)
     df['domain'] = 'retail'
     return _clean_and_post_process_df(df, 'retail')
 
-def _prepare_generic_df(df: pd.DataFrame) -> pd.DataFrame:
-    df = _map_domain_columns(df, GENERIC_MAPPING)
+def _prepare_generic_df(df: pd.DataFrame, custom_mapping: dict | None = None) -> pd.DataFrame:
+    df = _map_domain_columns(df, GENERIC_MAPPING, custom_mapping=custom_mapping)
     df['domain'] = 'generic'
     return _clean_and_post_process_df(df, 'generic')
 

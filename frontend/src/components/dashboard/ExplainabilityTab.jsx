@@ -11,7 +11,7 @@ import {
   PieChart, Pie, Legend, CartesianGrid, ReferenceLine, ScatterChart, 
   Scatter, ZAxis, AreaChart, Area, ComposedChart, Line
 } from 'recharts';
-import { COLORS, SEGMENT_COLORS, CHART_COLORS, PERSONA_DEFINITIONS } from '../../utils/constants';
+import { COLORS, SEGMENT_COLORS, CHART_COLORS, PERSONA_DEFINITIONS, getDomainUi } from '../../utils/constants';
 import { formatCurrency, formatMetricPct, getRiskThresholds, segmentToPersona, getPersona, getROIStatus, formatFeatureName } from '../../utils/formatters';
 import { CustomTooltip, StatCard, Section } from '../ui/DashboardComponents';
 import FormulaTooltip from '../ui/FormulaTooltip';
@@ -21,6 +21,8 @@ import CohortMatrix from './CohortMatrix';
 import WhatIfSandbox from './WhatIfSandbox';
 
 export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF, setActiveTab, setShowGuide, segmentData, lifecycleData, segChurn, shapData, cohorts, productMix, rar, totalUsers, churnPct }) {
+  const activeDomain = (s?.domain || 'generic').toLowerCase();
+  const domainUi = getDomainUi(activeDomain);
   return (
     <>
 
@@ -85,36 +87,44 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
                       
                       // Domain-aware strategic insights
                       const getInsight = () => {
-                        const feat = d.feature;
-                        const raw = (d.raw_feature || '').toLowerCase();
+                        const feat = formatFeatureName(d.feature);
+                        const raw = `${d.raw_feature || ''} ${d.feature || ''}`.toLowerCase();
                         if (domain === 'tax') {
+                          if (raw.includes('velocity') || raw.includes('pace'))
+                            return isIncrease
+                              ? `Sudden jump in recent credit filings compared to past quarters can signal year-end adjustments or catch-up entries.`
+                              : `Slowdown in recent credit pace suggests fewer ongoing TDS filings through monitored sources.`;
                           if (raw.includes('frequency') || raw.includes('payment'))
                             return isIncrease 
-                              ? `Higher filing/payment frequency correlates with multi-deductor complexity. Users with many TDS entries may be facing compliance fatigue, increasing churn risk.`
-                              : `Declining payment frequency signals reduced tax activity through the platform. Users may be switching to competitors or direct filing.`;
+                              ? `Higher filing frequency correlates with multi-deductor complexity, which may raise compliance fatigue.`
+                              : `Declining filing frequency signals reduced tax activity through the platform.`;
                           if (raw.includes('monetary') || raw.includes('income') || raw.includes('amount'))
                             return isIncrease
-                              ? `High-income users are paradoxically more likely to churn — they have more options and higher expectations. Premium retention strategies are needed.`
-                              : `Declining taxable income flow through the platform indicates users are diverting income reporting elsewhere.`;
+                              ? `High-income taxpayers tend to expect concierge service and switch faster when friction appears.`
+                              : `Declining taxable income flow indicates taxpayers may be routing credits through other channels.`;
                           if (raw.includes('recency'))
-                            return `Time since last tax credit/filing is a strong churn predictor. Users who haven't engaged recently during the filing season are at high risk of permanent attrition.`;
+                            return `Longer gaps since the last recorded tax credit strongly indicate falling activity before filing season.`;
                         }
                         if (domain === 'upi') {
+                          if (raw.includes('velocity') || raw.includes('pace'))
+                            return isIncrease
+                              ? `Recent surge in payment speed compared to past months can indicate temporary bursts or wallet testing.`
+                              : `Noticeable slowdown in recent payment pace shows the payer is cooling off week-over-week.`;
                           if (raw.includes('frequency'))
                             return isIncrease
-                              ? `Unusually high transaction frequency can indicate fraud-testing patterns or account-sharing, both of which precede account abandonment.`
-                              : `Declining UPI usage frequency is the #1 churn signal. Users are likely switching to competing payment apps (GPay, PhonePe, Paytm).`;
+                              ? `Unusually high total payment count can indicate split transfers or shared-account usage.`
+                              : `Fewer repeat UPI payments overall signals payers are shifting daily transfers to competing apps.`;
                           if (raw.includes('monetary') || raw.includes('amount') || raw.includes('spent'))
                             return isIncrease
-                              ? `Higher spending via UPI correlates with churn when combined with service issues — high-value users have lower tolerance for failures.`
-                              : `Declining transaction value signals users are routing larger payments through alternative channels.`;
-                          if (raw.includes('ipi') || raw.includes('cycle'))
-                            return `Purchase cycle irregularity indicates behavioral disruption. Consistent users who suddenly change their payment timing are showing early churn signals.`;
+                              ? `Higher spending via UPI leaves payers less tolerant of payment failures — fast resolution protects loyalty.`
+                              : `Declining transaction size shows payers are moving larger transfers to alternative channels.`;
+                          if (raw.includes('ipi') || raw.includes('cycle') || raw.includes('gap'))
+                            return `Irregular gaps between payments show changing habits. Steady payers who break their routine show early leaving risk.`;
                         }
                         // Generic fallback
                         return isIncrease
-                          ? `Elevated ${feat} shows statistical correlation with churn in the model. This feature contributes ${pct}% to the AI's churn prediction decision.`
-                          : `Declining ${feat} is an early-warning signal. This behavioral trend contributes ${pct}% to the model's risk assessment.`;
+                          ? `Higher ${feat} links closely to customers leaving (${pct}% influence).`
+                          : `Drop in ${feat} is an early sign a customer may stop using the platform (${pct}% influence).`;
                       };
 
                       return (
@@ -156,24 +166,24 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
                 </div>
               </Section>
 
-              {productMix?.overall && (
+              {Array.isArray(productMix?.overall) && productMix.overall.length > 0 && (
                 <>
                   <Section span={12} delay={0.34}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-                      <h2 style={{ margin: 0 }}><ShoppingBag size={20} style={{ color: '#f59e0b' }} /> Top Products Correlated with Churn</h2>
-                      <span className="version-badge" style={{ background: '#f59e0b' }}>AI INSIGHTS</span>
+                      <h2 style={{ margin: 0 }}><ShoppingBag size={20} style={{ color: '#f59e0b' }} aria-hidden="true" /> {domainUi.breakdownTitle}</h2>
+                      <span className="version-badge" style={{ background: '#b45309' }}>{domainUi.breakdownBadge}</span>
                     </div>
                     <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
-                      <strong>How to read this:</strong> This table ranks products by transaction volume and maps their statistical correlation to user churn. Identify which platforms are associated with high-risk behavior patterns.
+                      <strong>How to read this:</strong> {domainUi.breakdownDesc}
                     </p>
                     
                     <div className="intervention-table-wrap">
                       <table className="data-table">
                         <thead>
                           <tr>
-                            <th style={{ width: '40%' }}>Product Name</th>
-                            <th style={{ width: '20%' }}>Orders</th>
-                            <th style={{ width: '40%' }}>Risk Correlation</th>
+                            <th scope="col" style={{ width: '40%' }}>{domainUi.entityColumn}</th>
+                            <th scope="col" style={{ width: '20%' }}>{domainUi.countColumn}</th>
+                            <th scope="col" style={{ width: '40%' }}>Risk Correlation</th>
                           </tr>
                         </thead>
                         <tbody>

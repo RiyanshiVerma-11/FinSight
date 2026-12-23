@@ -7,7 +7,7 @@ import {
 import {
   TrendingUp, X, ArrowRight, Brain, Info, ShieldCheck, Send
 } from 'lucide-react';
-import { COLORS, CHART_COLORS, PERSONA_DEFINITIONS, APP_VERSION } from '../../utils/constants';
+import { COLORS, CHART_COLORS, PERSONA_DEFINITIONS, APP_VERSION, getDomainUi } from '../../utils/constants';
 import {
   formatCurrency, formatMetricPct, getSegmentDisplay,
   formatFeatureName, getRiskThresholds
@@ -73,6 +73,7 @@ export default function ExecutiveDashboard({
   onInspectDataset
 }) {
   const domain = data?.summary?.domain || 'generic';
+  const domainUi = getDomainUi(domain);
   const [showOnboardingList, setShowOnboardingList] = useState(false);
   const [selectedHypothesis, setSelectedHypothesis] = useState(null);
   const [selectedSegment, setSelectedSegment] = useState(null);
@@ -287,7 +288,7 @@ export default function ExecutiveDashboard({
                 {[
                   { k: 'Users', v: Number(selectedSegObj.count || 0).toLocaleString() },
                   { k: 'Avg Spend', v: formatCurrency(selectedSegObj.avg_monetary) },
-                  { k: 'Avg Orders', v: selectedSegObj.avg_frequency ? Number(selectedSegObj.avg_frequency).toFixed(1) : '—' },
+                  { k: domainUi.avgActivityLabel, v: selectedSegObj.avg_frequency ? Number(selectedSegObj.avg_frequency).toFixed(1) : '—' },
                   { k: 'Churn Risk', v: `${((selectedSegObj.avg_churn || 0) * 100).toFixed(1)}%` },
                   { k: 'Value at Risk', v: formatCurrency(selectedSegObj.total_revenue_at_risk) },
                   { k: 'Nudge Cost/User', v: formatCurrency(selectedSegObj.intervention_cost) },
@@ -863,19 +864,19 @@ export default function ExecutiveDashboard({
         </dl>
       </section>
 
-      {/* 8. Open Top Products & Metric Reference */}
-      <section className={s?.product_mix?.overall?.length ? 'open-split-2' : 'open-band'} style={{ borderBottom: 'none' }} aria-label="Products and glossary">
+      {/* 8. Open Domain Breakdown & Metric Reference */}
+      <section className={s?.product_mix?.overall?.length ? 'open-split-2' : 'open-band'} style={{ borderBottom: 'none' }} aria-label="Breakdown and glossary">
         {s?.product_mix?.overall && s.product_mix.overall.length > 0 && (
           <div>
             <h2 style={{ margin: '0 0 0.7rem', fontWeight: 800, fontSize: '1rem', color: '#0f172a' }}>
-              Top Products Correlated with Churn
+              {domainUi.breakdownTitle}
             </h2>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.81rem' }}>
                 <thead>
                   <tr style={{ borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
-                    <th scope="col" style={{ padding: '0.45rem 0', fontWeight: 700 }}>Product</th>
-                    <th scope="col" style={{ padding: '0.45rem 0', fontWeight: 700 }}>Orders</th>
+                    <th scope="col" style={{ padding: '0.45rem 0', fontWeight: 700 }}>{domainUi.entityColumn}</th>
+                    <th scope="col" style={{ padding: '0.45rem 0', fontWeight: 700 }}>{domainUi.countColumn}</th>
                     <th scope="col" style={{ padding: '0.45rem 0', fontWeight: 700 }}>Risk Signal</th>
                   </tr>
                 </thead>

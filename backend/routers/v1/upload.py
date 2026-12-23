@@ -1,6 +1,7 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException
 import pandas as pd
 import io
+import json
 import time
 import logging
 import asyncio
@@ -67,22 +68,42 @@ async def preview_uploaded_data(file: UploadFile = File(...)):
         "missing_required": missing_required,
         "duplicate_rows": duplicate_rows,
         "duplicate_ids": duplicate_ids,
+        "available_columns": profile.get("preview_columns", []),
+        "canonical_mapping": profile.get("canonical_mapping", {}),
         "dataset_profile": profile,
     }
 
 
 @router.post("/analyze")
-async def analyze_data(file: UploadFile = File(...)):
+async def analyze_data(
+    file: UploadFile = File(...),
+    column_mapping: str | None = Form(None),
+    domain_override: str | None = Form(None),
+):
     filename = file.filename or ""
     if not filename.endswith(('.csv', '.xlsx')):
         raise HTTPException(status_code=400, detail="Only CSV or XLSX files are supported.")
-    
+
+    parsed_mapping = None
+    if column_mapping and column_mapping.strip():
+        try:
+            raw_map = json.loads(column_mapping)
+            if not isinstance(raw_map, dict):
+                raise ValueError("column_mapping must be a JSON object")
+            parsed_mapping = raw_map
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Invalid column_mapping format: {str(e)}")
+
+    clean_domain = None
+    if domain_override and domain_override.strip().lower() not in ("", "auto"):
+        clean_domain = domain_override.strip().lower()
+
     contents = await file.read()
     df = _read_uploaded_df(filename, contents)
     logger.info(f"Upload '{file.filename}' shape={df.shape}, raw columns: {list(df.columns)}")
-    domain = _detect_domain(df)
-    logger.info(f"Upload '{file.filename}' detected domain: {domain.upper()}")
-    df = _prepare_data_df(df)
+    domain = clean_domain or _detect_domain(df)
+    logger.info(f"Upload '{file.filename}' effective domain: {domain.upper()}")
+    df = _prepare_data_df(df, custom_mapping=parsed_mapping, domain_override=clean_domain)
     logger.info(f"Upload '{file.filename}' after prep columns: {sorted(list(df.columns))}")
     
     required = ['user_id', 'timestamp', 'amount']
