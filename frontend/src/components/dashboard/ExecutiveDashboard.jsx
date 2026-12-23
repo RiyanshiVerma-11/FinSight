@@ -349,7 +349,7 @@ export default function ExecutiveDashboard({
               </span>
             </div>
           </div>
-          <div style={{ height: 225 }} role="img" aria-label="Area chart comparing baseline churn forecast against FinSight intervention forecast over six months">
+          <div style={{ height: 190 }} role="img" aria-label="Area chart comparing baseline churn forecast against FinSight intervention forecast over six months">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={forecastData} margin={{ top: 8, right: 12, left: -14, bottom: 0 }}>
                 <defs>
@@ -440,7 +440,7 @@ export default function ExecutiveDashboard({
             <h2 style={{ margin: 0, fontWeight: 800, fontSize: '0.96rem', color: '#0f172a' }}>Revenue at Risk by Group</h2>
             <span style={{ fontSize: '0.72rem', color: '#596579', fontWeight: 600 }}>Click bar for details</span>
           </div>
-          <div style={{ height: 215, flex: 1 }} role="img" aria-label="Horizontal bar chart of revenue at risk by customer group">
+          <div style={{ height: 185, flex: 1 }} role="img" aria-label="Horizontal bar chart of revenue at risk by customer group">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={segmentsByRevenue} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
                 <XAxis type="number" hide />

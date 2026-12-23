@@ -45,7 +45,7 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
                color: source === 'llm' ? '#fff' : '#64748b', padding: '0.15rem 0.5rem', borderRadius: '1rem',
                border: source === 'llm' ? 'none' : '1px solid #e2e8f0'
              }}>{source === 'llm' ? 'AI-OPTIMIZED' : 'DATA-DRIVEN'}</span>
-             <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 600 }}>• Auto-scaling retention spend based on LTV.</span>
+             <span style={{ fontSize: '0.75rem', color: '#596579', fontWeight: 600 }}>• Auto-scaling retention spend based on LTV.</span>
           </div>
         </div>
         <button className="btn-outline" onClick={fetchInterventions} disabled={loading}
@@ -133,10 +133,10 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                         <span style={{ fontWeight: 900, color: '#1e293b', fontSize: '0.95rem' }}>{personaName}</span>
                         <FormulaTooltip formula={PERSONA_DEFINITIONS[seg]?.[domain] || PERSONA_DEFINITIONS[seg]?.description || "Strategic segment based on user behavior."}>
-                          <Info size={12} style={{ color: '#94a3b8', cursor: 'help' }} />
+                          <Info size={12} style={{ color: '#596579', cursor: 'help' }} />
                         </FormulaTooltip>
                       </div>
-                      <span style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>{seg}</span>
+                      <span style={{ fontSize: '0.72rem', color: '#596579', fontWeight: 700, textTransform: 'uppercase' }}>{seg}</span>
                     </div>
                   </td>
                   <td style={{ padding: '1.25rem 1rem' }}>

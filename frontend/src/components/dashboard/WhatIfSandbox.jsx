@@ -434,7 +434,7 @@ export default function WhatIfSandbox({
 
       {/* Target Segment Selector */}
       <div style={{ marginBottom: '1rem' }}>
-        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.4rem' }}>
+        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.4rem' }}>
           Target Segment Persona
         </label>
         <select 
@@ -626,7 +626,7 @@ export default function WhatIfSandbox({
                   }}
                   style={{ width: '100%', accentColor: '#6366f1' }} 
                 />
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: '#94a3b8' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: '#596579' }}>
                   <span>-50%</span><span>0%</span><span>+100%</span>
                 </div>
               </div>
@@ -708,7 +708,7 @@ export default function WhatIfSandbox({
                   </div>
                 </div>
               </FormulaTooltip>
-              <ArrowRight size={24} style={{ color: '#94a3b8', alignSelf: 'center' }} />
+              <ArrowRight size={24} style={{ color: '#596579', alignSelf: 'center' }} aria-hidden="true" />
               <FormulaTooltip formula="New churn rate predicted after applying the feature delta.">
                 <div className="whatif-card" style={{ cursor: 'help', height: '100%' }}>
                   <div className="whatif-card-label">Simulated Churn</div>
@@ -826,7 +826,7 @@ export default function WhatIfSandbox({
                   style={{ height: '100%', background: 'var(--primary)', borderRadius: '2px' }}
                 />
               </div>
-              <div style={{ fontSize: '0.65rem', color: '#94a3b8', marginTop: '0.35rem', fontStyle: 'italic' }}>
+              <div style={{ fontSize: '0.7rem', color: '#596579', marginTop: '0.35rem', fontStyle: 'italic' }}>
                 *This simulation is grounded in features that contribute {(result.feature_importance * 100).toFixed(1)}% to the model's decision-making logic.
               </div>
             </div>

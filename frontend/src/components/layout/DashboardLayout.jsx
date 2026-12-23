@@ -196,6 +196,7 @@ export default function DashboardLayout({
             return (
               <button
                 type="button"
+                id={`tab-${item.id}`}
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
                 aria-current={isActive ? 'page' : undefined}
@@ -477,7 +478,12 @@ export default function DashboardLayout({
               {activeTab === 'experiments' && (
                 <div style={{ gridColumn: 'span 12' }}>
                   <Section span={12} delay={0} initial={false}>
-                    <ActiveExperiments hypotheses={s?.hypotheses} segments={s?.segments} metrics={s?.metrics} />
+                    <ActiveExperiments
+                      hypotheses={s?.hypotheses}
+                      segments={s?.segments}
+                      metrics={s?.metrics}
+                      onNavigate={(tab) => setActiveTab(tab)}
+                    />
                   </Section>
                 </div>
               )}

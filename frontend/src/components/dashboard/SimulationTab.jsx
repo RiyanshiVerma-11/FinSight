@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Lightbulb, Zap, FlaskConical } from 'lucide-react';
 import { COLORS } from '../../utils/constants';
+import { formatFeatureName } from '../../utils/formatters';
 import { Section } from '../ui/DashboardComponents';
 import WhatIfSandbox from './WhatIfSandbox';
 import InterventionEngine from './InterventionEngine';
@@ -78,36 +79,30 @@ export default function SimulationTab({ s, segChurn, setGlobalSimResult, fetchLl
                       }
 
                       const shapContext = (driver && typeof driver.importance === 'number')
-                        ? `Because ${driver.feature} ${driver.direction === 'increases_churn' ? '↑' : '↓'} (${(driver.importance * 100).toFixed(0)}% impact)`
+                        ? `${formatFeatureName(driver.feature)} ${driver.direction === 'increases_churn' ? '↑' : '↓'} (${(driver.importance * 100).toFixed(0)}%)`
                         : null;
                       return (
-                        <motion.div 
-                          key={i} 
-                          initial={{ opacity: 0, y: 20 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.4, delay: i * 0.15 }}
-                          className="hypothesis-card" 
-                          style={{ borderLeft: `4px solid ${COLORS[i % COLORS.length]}` }}
+                        <div
+                          key={i}
+                          className="hypothesis-card"
+                          style={{ borderLeft: `3px solid ${COLORS[i % COLORS.length]}`, display: 'flex', flexDirection: 'column', gap: '0.35rem' }}
                         >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
-                            <span className="badge">{h.driver || h.title}</span>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.4rem', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#4338ca' }}>{formatFeatureName(h.driver || h.title)}</span>
                             {shapContext && (
-                              <span style={{ fontSize: '0.68rem', background: 'rgba(99,102,241,0.08)', color: '#6366f1', border: '1px solid rgba(99,102,241,0.2)', borderRadius: '0.4rem', padding: '0.15rem 0.45rem', fontWeight: 600 }}>
+                              <span style={{ fontSize: '0.7rem', background: 'rgba(67,56,202,0.08)', color: '#4338ca', borderRadius: '999px', padding: '0.12rem 0.48rem', fontWeight: 700 }}>
                                 {shapContext}
                               </span>
                             )}
                           </div>
-                          <p style={{ fontSize: '0.88rem', margin: '0.5rem 0', color: 'var(--text-secondary)' }}>{h.hypothesis}</p>
-                          {shapContext && (
-                            <div style={{ fontSize: '0.78rem', color: '#8b5cf6', fontWeight: 600, marginBottom: '0.5rem', background: 'rgba(139,92,246,0.06)', padding: '0.3rem 0.5rem', borderRadius: '0.4rem' }}>
-                              {shapContext} → {h.action || h.test}
-                            </div>
-                          )}
-                          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                            {h.stat && <span className="badge">{h.stat}</span>}
-                            <span className="badge" style={{ color: '#059669' }}><FlaskConical size={11} /> {h.test || h.action}</span>
+                          <p style={{ fontSize: '0.82rem', margin: 0, color: '#0f172a', lineHeight: 1.45, fontWeight: 500 }}>{h.hypothesis}</p>
+                          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center', fontSize: '0.74rem' }}>
+                            {h.stat && <span style={{ color: '#596579', fontWeight: 700 }}>{h.stat}</span>}
+                            <span style={{ color: '#047857', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                              <FlaskConical size={12} aria-hidden="true" /> {h.test || h.action}
+                            </span>
                           </div>
-                        </motion.div>
+                        </div>
                       );
                     })}
                   </div>

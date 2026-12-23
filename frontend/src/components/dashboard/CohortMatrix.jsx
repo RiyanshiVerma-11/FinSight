@@ -8,7 +8,7 @@ const retentionColor = (val) => {
   if (val >= 40) return { bg: 'rgba(245, 158, 11, 0.15)', text: '#b45309', border: 'rgba(245, 158, 11, 0.3)' };
   if (val >= 20) return { bg: 'rgba(249, 115, 22, 0.15)', text: '#c2410c', border: 'rgba(249, 115, 22, 0.3)' };
   if (val > 0) return { bg: 'rgba(244, 63, 94, 0.15)', text: '#be123c', border: 'rgba(244, 63, 94, 0.3)' };
-  return { bg: 'rgba(241, 245, 249, 0.6)', text: '#94a3b8', border: 'transparent' };
+  return { bg: 'rgba(241, 245, 249, 0.7)', text: '#596579', border: 'transparent' };
 };
 
 export default function CohortMatrix({ cohorts }) {
@@ -45,10 +45,11 @@ export default function CohortMatrix({ cohorts }) {
         className="card"
         style={{
           gridColumn: 'span 12',
-          padding: '1.5rem',
-          background: 'var(--bg-card)',
-          borderRadius: '16px',
-          border: '1px solid var(--border)'
+          padding: '0.85rem 0 1rem',
+          background: 'transparent',
+          borderRadius: 0,
+          border: 'none',
+          borderBottom: '1px solid var(--border)'
         }}
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}

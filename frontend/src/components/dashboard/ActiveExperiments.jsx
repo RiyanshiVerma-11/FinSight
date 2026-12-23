@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { FlaskConical, Beaker, Play, CheckCircle, Clock, Zap, TrendingUp, Users, ExternalLink, Check, RefreshCw } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-export default function ActiveExperiments({ hypotheses, segments, metrics }) {
+export default function ActiveExperiments({ hypotheses, segments, metrics, onNavigate }) {
   const [deploying, setDeploying] = useState(false);
   const [deployed, setDeployed] = useState(false);
   const [activeExperiment, setActiveExperiment] = useState(null);
@@ -141,119 +141,110 @@ export default function ActiveExperiments({ hypotheses, segments, metrics }) {
         )}
       </AnimatePresence>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
-        <div style={{ background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '20px', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-          <div style={{ width: 56, height: 56, borderRadius: '16px', background: 'rgba(99,102,241,0.1)', color: '#6366f1', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Beaker size={28} />
-          </div>
-          <div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--text-primary)' }}>{totalTests}</div>
-            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Active Experiments</div>
-          </div>
+      {/* Open 3-Column KPI Strip */}
+      <div className="open-split-3" style={{ padding: '0.5rem 0 1rem', borderBottom: '1px solid #e2e8f0' }}>
+        <div style={{ borderLeft: '3px solid #4338ca', paddingLeft: '0.85rem' }}>
+          <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#596579' }}>Active Experiments</div>
+          <div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>{totalTests}</div>
         </div>
-        <div style={{ background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '20px', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-          <div style={{ width: 56, height: 56, borderRadius: '16px', background: 'rgba(16,185,129,0.1)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <TrendingUp size={28} />
-          </div>
-          <div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--text-primary)' }}>{avgTargetLift}%</div>
-            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Target Avg. Lift</div>
-          </div>
+        <div style={{ borderLeft: '3px solid #047857', paddingLeft: '0.85rem' }}>
+          <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#596579' }}>Target Avg. Lift</div>
+          <div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#047857', fontVariantNumeric: 'tabular-nums' }}>{avgTargetLift}%</div>
         </div>
-        <div style={{ background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '20px', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-          <div style={{ width: 56, height: 56, borderRadius: '16px', background: 'rgba(245,158,11,0.1)', color: '#f59e0b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Users size={28} />
-          </div>
-          <div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--text-primary)' }}>{totalSampleSize.toLocaleString()}</div>
-            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Total Sample Size</div>
-          </div>
+        <div style={{ borderLeft: '3px solid #b45309', paddingLeft: '0.85rem' }}>
+          <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#596579' }}>Total Sample Size</div>
+          <div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>{totalSampleSize.toLocaleString()}</div>
         </div>
       </div>
 
       <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-          <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800 }}>Experiment Pipeline</h2>
-          <button 
-            className="btn-primary" 
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>Experiment Pipeline</h2>
+          <button
+            type="button"
+            className="btn-primary"
             onClick={handleDeploy}
             disabled={deploying}
+            style={{ fontSize: '0.8rem', padding: '0.45rem 0.9rem' }}
           >
-            {deploying ? <><RefreshCw className="animate-spin" size={16} /> Deploying...</> : <><Zap size={16} /> Deploy New Experiment</>}
+            {deploying ? <><RefreshCw className="animate-spin" size={15} /> Deploying...</> : <><Zap size={15} /> Deploy New Experiment</>}
           </button>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
           {activeHypotheses.map((h, i) => {
             const m = getDynamicMetrics(h);
             return (
-              <motion.div 
+              <div
                 key={i}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: i * 0.1 }}
-                style={{ background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '16px', border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)', position: 'relative', overflow: 'hidden' }}
+                style={{
+                  padding: '0.95rem 0 0.95rem 0.95rem',
+                  borderBottom: '1px solid #e2e8f0',
+                  borderLeft: `3px solid ${i === 0 ? '#047857' : '#4338ca'}`,
+                  marginBottom: '0.75rem'
+                }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position: 'relative', zIndex: 1 }}>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
-                      <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#6366f1', background: 'rgba(99,102,241,0.1)', padding: '0.2rem 0.6rem', borderRadius: '4px', textTransform: 'uppercase' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
+                  <div style={{ flex: 1, minWidth: '240px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#4338ca', background: 'rgba(67,56,202,0.08)', padding: '0.14rem 0.5rem', borderRadius: '999px' }}>
                         {h.driver || 'Behavioral'}
                       </span>
-                      <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                        <Clock size={14} /> Created 2 days ago
+                      <span style={{ fontSize: '0.74rem', color: '#596579', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                        <Clock size={13} aria-hidden="true" /> Created 2 days ago
                       </span>
                     </div>
-                    <h3 style={{ margin: '0 0 0.75rem 0', fontSize: '1.1rem', fontWeight: 800 }}>{h.title || `Experiment ${i + 1}`}</h3>
-                    <p style={{ margin: '0 0 1rem 0', fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                    <h3 style={{ margin: '0 0 0.3rem', fontSize: '0.98rem', fontWeight: 800, color: '#0f172a' }}>{h.title || `Experiment ${i + 1}`}</h3>
+                    <p style={{ margin: '0 0 0.65rem', fontSize: '0.82rem', color: '#334155', lineHeight: 1.48, maxWidth: '75ch' }}>
                       {h.hypothesis}
                     </p>
-                    <div style={{ display: 'flex', gap: '2rem' }}>
+                    <dl style={{ display: 'flex', gap: '1.75rem', margin: 0, flexWrap: 'wrap' }}>
                       <div>
-                        <div style={{ fontSize: '0.6rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.2rem' }}>Test Group Size</div>
-                        <div style={{ fontSize: '0.9rem', fontWeight: 700 }}>{m.testGroupSize} Users</div>
+                        <dt style={{ fontSize: '0.7rem', fontWeight: 700, color: '#596579' }}>Test Group Size</dt>
+                        <dd style={{ margin: '0.1rem 0 0', fontSize: '0.88rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>{m.testGroupSize} Users</dd>
                       </div>
                       <div>
-                        <div style={{ fontSize: '0.6rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.2rem' }}>Estimated Duration</div>
-                        <div style={{ fontSize: '0.9rem', fontWeight: 700 }}>{m.duration} Days</div>
+                        <dt style={{ fontSize: '0.7rem', fontWeight: 700, color: '#596579' }}>Est. Duration</dt>
+                        <dd style={{ margin: '0.1rem 0 0', fontSize: '0.88rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>{m.duration} Days</dd>
                       </div>
                       <div>
-                        <div style={{ fontSize: '0.6rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.2rem' }}>Predicted Lift</div>
-                        <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#10b981' }}>+{m.predictedLift}%</div>
+                        <dt style={{ fontSize: '0.7rem', fontWeight: 700, color: '#596579' }}>Predicted Lift</dt>
+                        <dd style={{ margin: '0.1rem 0 0', fontSize: '0.88rem', fontWeight: 800, color: '#047857', fontVariantNumeric: 'tabular-nums' }}>+{m.predictedLift}%</dd>
                       </div>
-                    </div>
+                    </dl>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-end' }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', fontWeight: 800, color: i === 0 ? '#10b981' : '#6366f1', background: i === 0 ? 'rgba(16,185,129,0.1)' : 'rgba(99,102,241,0.1)', padding: '0.4rem 0.75rem', borderRadius: '10px' }}>
-                      {i === 0 ? <><Play size={14} /> Running</> : <><CheckCircle size={14} /> Proposed</>}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', alignItems: 'flex-end' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.74rem', fontWeight: 700, color: i === 0 ? '#047857' : '#4338ca', background: i === 0 ? 'rgba(4,120,87,0.09)' : 'rgba(67,56,202,0.09)', padding: '0.24rem 0.6rem', borderRadius: '999px' }}>
+                      {i === 0 ? <><Play size={13} aria-hidden="true" /> Running</> : <><CheckCircle size={13} aria-hidden="true" /> Proposed</>}
                     </span>
-                    <button 
-                      className="btn-outline" 
-                      style={{ padding: '0.4rem 0.8rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      style={{ padding: '0.34rem 0.72rem', fontSize: '0.74rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
                       onClick={() => handleViewAnalytics(h)}
                     >
-                      <ExternalLink size={12} /> View Analytics
+                      <ExternalLink size={12} aria-hidden="true" /> View Analytics
                     </button>
                   </div>
                 </div>
-                <div style={{ position: 'absolute', right: -20, top: -20, opacity: 0.03 }}>
-                  <FlaskConical size={100} />
-                </div>
-              </motion.div>
+              </div>
             );
           })}
         </div>
       </div>
 
-      <div style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', padding: '2rem', borderRadius: '24px', color: '#fff', textAlign: 'center' }}>
-        <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>Need more confidence?</h3>
-        <p style={{ margin: '0.5rem 0 1.5rem 0', opacity: 0.9, fontSize: '0.9rem' }}>Use the Simulation Engine to design statistical A/B tests for any business lever.</p>
-        <button 
-          className="btn-primary" 
-          style={{ background: '#fff', color: '#6366f1', border: 'none' }}
-          onClick={() => document.getElementById('tab-simulation')?.click()}
+      <div style={{ padding: '0.9rem 0 0.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+        <div>
+          <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800, color: '#0f172a' }}>Need more statistical confidence?</h3>
+          <p style={{ margin: '0.15rem 0 0', color: '#475569', fontSize: '0.8rem' }}>Simulate interventions before launching an A/B test.</p>
+        </div>
+        <button
+          type="button"
+          className="btn-primary"
+          style={{ fontSize: '0.8rem', padding: '0.45rem 0.9rem' }}
+          onClick={() => (onNavigate ? onNavigate('simulation') : document.getElementById('tab-simulation')?.click())}
         >
-          Go to Simulation Engine
+          Open Action Playbook
         </button>
       </div>
     </div>

@@ -19,7 +19,7 @@ const EVENT_ICONS = {
 const EVENT_COLORS = {
   transaction: '#10b981',
   login: '#6366f1',
-  logout: '#94a3b8',
+  logout: '#596579',
   transaction_fail: '#f43f5e',
   support_ticket: '#f59e0b',
   plan_downgrade: '#f43f5e',
@@ -59,7 +59,7 @@ export default function LiveTicker() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
         <h2 style={{ margin: 0 }}>
-          <Radio size={20} style={{ color: connected ? '#10b981' : '#94a3b8' }} /> Live Event Stream
+          <Radio size={20} style={{ color: connected ? '#047857' : '#596579' }} aria-hidden="true" /> Live Event Stream
           {connected && <span className="live-dot" />}
         </h2>
         <button className={active ? 'btn-outline' : 'btn-primary'} onClick={active ? disconnect : connect}
@@ -69,7 +69,7 @@ export default function LiveTicker() {
       </div>
 
       {!active && events.length === 0 && (
-        <p style={{ color: '#94a3b8', fontSize: '0.85rem', textAlign: 'center', padding: '1rem' }}>
+        <p style={{ color: '#596579', fontSize: '0.85rem', textAlign: 'center', padding: '0.75rem' }}>
           Click "Start Stream" to simulate real-time fintech events
         </p>
       )}
@@ -78,7 +78,7 @@ export default function LiveTicker() {
         <AnimatePresence>
           {events.map((ev, i) => {
             const Icon = EVENT_ICONS[ev.event_type] || Zap;
-            const color = EVENT_COLORS[ev.event_type] || '#94a3b8';
+            const color = EVENT_COLORS[ev.event_type] || '#596579';
             return (
               <motion.div key={ev.event_id + i} className="ticker-item"
                 initial={{ opacity: 0, x: -20, height: 0 }}

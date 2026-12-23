@@ -12,7 +12,7 @@ import {
   Scatter, ZAxis, AreaChart, Area, ComposedChart, Line
 } from 'recharts';
 import { COLORS, SEGMENT_COLORS, CHART_COLORS, PERSONA_DEFINITIONS } from '../../utils/constants';
-import { formatCurrency, formatMetricPct, getRiskThresholds, segmentToPersona, getPersona, getROIStatus } from '../../utils/formatters';
+import { formatCurrency, formatMetricPct, getRiskThresholds, segmentToPersona, getPersona, getROIStatus, formatFeatureName } from '../../utils/formatters';
 import { CustomTooltip, StatCard, Section } from '../ui/DashboardComponents';
 import FormulaTooltip from '../ui/FormulaTooltip';
 import LiveTicker from './LiveTicker';
@@ -45,7 +45,7 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
                       >
                         <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} vertical={true} />
                         <XAxis type="number" tick={{ fontSize: 11 }} axisLine={false} />
-                        <YAxis type="category" dataKey="feature" width={160} tick={{ fontSize: 10, fill: '#64748b', fontWeight: 700 }} axisLine={false} tickLine={false} />
+                        <YAxis type="category" dataKey="feature" width={160} tickFormatter={formatFeatureName} tick={{ fontSize: 11, fill: '#334155', fontWeight: 700 }} axisLine={false} tickLine={false} />
                         <Tooltip content={<CustomTooltip />} />
                         <Bar dataKey="shap_val" radius={[0, 4, 4, 0]}>
                           {shapData.slice(0, 15).map((s, i) => (
@@ -81,7 +81,7 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
                       const isIncrease = d.direction === 'increases_churn';
                       const pct = ((d.importance || 0) * 100).toFixed(1);
                       const barPct = Math.round(((d.importance || 0) / maxImportance) * 100);
-                      const barColor = isIncrease ? '#f43f5e' : '#10b981';
+                      const barColor = isIncrease ? '#be123c' : '#047857';
                       
                       // Domain-aware strategic insights
                       const getInsight = () => {
@@ -121,18 +121,18 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
                         <motion.div key={i} initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.1 }}
                           style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)', maxWidth: '60%' }}>
-                              {d.feature}
+                            <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a', maxWidth: '60%' }}>
+                              {formatFeatureName(d.feature)}
                             </span>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                              <span style={{ fontSize: '0.7rem', color: barColor, fontWeight: 700, whiteSpace: 'nowrap' }}>
-                                {isIncrease ? '⚠️ High → churn' : '📉 Drop → churn'}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                              <span style={{ fontSize: '0.73rem', color: barColor, fontWeight: 700, whiteSpace: 'nowrap' }}>
+                                {isIncrease ? 'High → churn' : 'Drop → churn'}
                               </span>
-                              <div style={{ textAlign: 'right', minWidth: '55px' }}>
-                                <div style={{ fontSize: '0.5rem', color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.1rem' }}>
-                                  SHAP Weight
+                              <div style={{ textAlign: 'right', minWidth: '58px' }}>
+                                <div style={{ fontSize: '0.68rem', color: '#596579', fontWeight: 700 }}>
+                                  Weight
                                 </div>
-                                <div style={{ fontWeight: 900, color: barColor, fontSize: '1.1rem', lineHeight: 1 }}>
+                                <div style={{ fontWeight: 800, color: barColor, fontSize: '1.05rem', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
                                   {pct}%
                                 </div>
                               </div>
@@ -185,7 +185,7 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                                   <div style={{ 
                                     width: 8, height: 8, borderRadius: '50%', 
-                                    background: p.risk_level === 'High' ? '#f43f5e' : p.risk_level === 'Low' ? '#10b981' : '#94a3b8' 
+                                    background: p.risk_level === 'High' ? '#be123c' : p.risk_level === 'Low' ? '#047857' : '#596579' 
                                   }} />
                                   <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                                     {p.risk_insight || 'Neutral behavioral footprint.'}
@@ -211,136 +211,99 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
                   <strong>How to read this:</strong> The ROC-AUC score measures the AI's accuracy in predicting churn (closer to 100% is better). Data drift alerts you if user behavior has changed so much that the AI might need retraining.
                 </p>
 
-                {/* Main horizontal layout grid */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
+                {/* Main open 3-column layout */}
+                <div className="open-split-3" style={{ padding: '0.5rem 0 0', borderBottom: 'none' }}>
                   {/* Column 1: Performance & Accuracy */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', background: 'rgba(0,0,0,0.01)', padding: '1rem', borderRadius: '1rem', border: '1px solid var(--border)' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem', marginBottom: '0.25rem' }}>
-                      Performance & Accuracy
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderTop: '2px solid #047857', paddingTop: '0.65rem' }}>
+                    <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>
+                      Performance &amp; Accuracy
                     </div>
-                    
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', background: 'var(--bg-input)', padding: '1rem', borderRadius: '1rem', border: '1px solid var(--border)' }}>
-                      <div style={{ width: 60, height: 60 }}>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem' }}>
+                      <div style={{ width: 56, height: 56 }} role="img" aria-label={`ROC-AUC ${formatMetricPct(s?.metrics?.roc_auc)}`}>
                         <ResponsiveContainer width="100%" height="100%">
                           <PieChart>
                             <Pie data={[{ value: s?.metrics?.roc_auc || 0 }, { value: 1 - (s?.metrics?.roc_auc || 0) }]}
-                              cx="50%" cy="50%" innerRadius={20} outerRadius={28} startAngle={90} endAngle={-270}
+                              cx="50%" cy="50%" innerRadius={19} outerRadius={26} startAngle={90} endAngle={-270}
                               dataKey="value" stroke="none">
-                              <Cell fill="#10b981" />
-                              <Cell fill="rgba(0,0,0,0.05)" />
+                              <Cell fill="#059669" />
+                              <Cell fill="#e2e8f0" />
                             </Pie>
                           </PieChart>
                         </ResponsiveContainer>
                       </div>
                       <div>
-                        <div style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--text-primary)', lineHeight: 1 }}>
+                        <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
                           {formatMetricPct(s?.metrics?.roc_auc)}
                         </div>
-                        <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.05em', marginTop: '0.25rem' }}>ROC-AUC SCORE</div>
+                        <div style={{ fontSize: '0.74rem', color: '#596579', fontWeight: 600, marginTop: '0.2rem' }}>ROC-AUC Score</div>
                       </div>
                     </div>
 
-                    <div style={{ background: 'var(--bg-input)', padding: '0.85rem 1rem', borderRadius: '1rem', border: '1px solid var(--border)' }}>
-                      <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '0.35rem', letterSpacing: '0.05em' }}>CROSS-VALIDATION</div>
-                      <div style={{ fontSize: '1.2rem', fontWeight: 900, color: '#6366f1' }}>
+                    <div style={{ borderTop: '1px solid #eef2f6', paddingTop: '0.6rem', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                      <span style={{ fontSize: '0.76rem', color: '#475569', fontWeight: 600 }}>Cross-Validation AUC</span>
+                      <span style={{ fontSize: '1rem', fontWeight: 800, color: '#4338ca', fontVariantNumeric: 'tabular-nums' }}>
                         {s?.metrics?.cv_auc_mean ? `${(s.metrics.cv_auc_mean * 100).toFixed(1)}%` : 'N/A'}
-                      </div>
-                      <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>F1-SCORE: {s?.metrics?.f1 ? `${(s.metrics.f1 * 100).toFixed(1)}%` : 'N/A'}</div>
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: '0.76rem' }}>
+                      <span style={{ color: '#475569', fontWeight: 600 }}>F1-Score</span>
+                      <span style={{ fontWeight: 700, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>{s?.metrics?.f1 ? `${(s.metrics.f1 * 100).toFixed(1)}%` : 'N/A'}</span>
                     </div>
 
-                    {/* Mini Confusion Matrix */}
-                    <div>
-                      <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '0.5rem', letterSpacing: '0.05em' }}>CONFUSION MATRIX</div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.4rem', textAlign: 'center' }}>
+                    <div style={{ borderTop: '1px solid #eef2f6', paddingTop: '0.6rem' }}>
+                      <div style={{ fontSize: '0.74rem', color: '#475569', fontWeight: 700, marginBottom: '0.45rem' }}>Confusion Matrix</div>
+                      <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.55rem 0.75rem', margin: 0 }}>
                         {(() => {
                           const cm = s?.metrics?.confusion_matrix;
                           return [
-                            { label: 'Correct Churn', val: cm ? `${cm.tp_rate}%` : '—', sub: 'True Positive', color: '#10b981' },
-                            { label: 'False Alarms', val: cm ? `${cm.fp_rate}%` : '—', sub: 'False Positive', color: '#f59e0b' },
-                            { label: 'Missed Churn', val: cm ? `${cm.fn_rate}%` : '—', sub: 'False Negative', color: '#f43f5e' },
-                            { label: 'Correct Retain', val: cm ? `${cm.tn_rate}%` : '—', sub: 'True Negative', color: '#6366f1' }
+                            { label: 'Correct Churn', val: cm ? `${cm.tp_rate}%` : '—', sub: 'TP', color: '#047857' },
+                            { label: 'False Alarms', val: cm ? `${cm.fp_rate}%` : '—', sub: 'FP', color: '#b45309' },
+                            { label: 'Missed Churn', val: cm ? `${cm.fn_rate}%` : '—', sub: 'FN', color: '#be123c' },
+                            { label: 'Correct Retain', val: cm ? `${cm.tn_rate}%` : '—', sub: 'TN', color: '#4338ca' }
                           ];
                         })().map((m, i) => (
-                          <div key={i} style={{ background: 'var(--bg-input)', padding: '0.5rem 0.3rem', borderRadius: '0.6rem', border: '1px dashed var(--border)' }}>
-                            <div style={{ fontSize: '0.85rem', fontWeight: 900, color: m.color, marginBottom: '0.1rem' }}>{m.val}</div>
-                            <div style={{ fontSize: '0.52rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1 }}>{m.label}</div>
-                            <div style={{ fontSize: '0.42rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>{m.sub}</div>
+                          <div key={i} style={{ borderLeft: `3px solid ${m.color}`, paddingLeft: '0.55rem' }}>
+                            <dd style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: m.color, fontVariantNumeric: 'tabular-nums' }}>{m.val}</dd>
+                            <dt style={{ fontSize: '0.72rem', fontWeight: 600, color: '#334155' }}>{m.label} ({m.sub})</dt>
                           </div>
                         ))}
-                      </div>
+                      </dl>
                     </div>
                   </div>
 
                   {/* Column 2: Data Drift Status & Diagnosis */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', background: 'rgba(0,0,0,0.01)', padding: '1rem', borderRadius: '1rem', border: '1px solid var(--border)' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem', marginBottom: '0.25rem' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', borderTop: '2px solid #4338ca', paddingTop: '0.65rem' }}>
+                    <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>
                       Drift Diagnostics
                     </div>
 
-                    <div style={{ background: 'var(--bg-input)', padding: '1rem', borderRadius: '1rem', border: '1px solid var(--border)' }}>
-                      <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '0.35rem', letterSpacing: '0.05em' }}>DATA DRIFT STATUS</div>
-                      <div style={{ fontSize: '1.2rem', fontWeight: 900, color: s?.metrics?.drift?.status === 'STABLE' ? '#10b981' : s?.metrics?.drift?.status === 'LOW DRIFT' ? '#f59e0b' : '#f43f5e' }}>
+                    <div>
+                      <div style={{ fontSize: '0.74rem', color: '#596579', fontWeight: 600 }}>Data Drift Status</div>
+                      <div style={{ fontSize: '1.25rem', fontWeight: 800, color: s?.metrics?.drift?.status === 'STABLE' ? '#047857' : s?.metrics?.drift?.status === 'LOW DRIFT' ? '#b45309' : '#be123c' }}>
                         {s?.metrics?.drift?.status || 'N/A'}
                       </div>
-                      <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                      <div style={{ fontSize: '0.74rem', color: '#475569', marginTop: '0.15rem' }}>
                         {s?.metrics?.drift?.drifted_count != null
                           ? `${s.metrics.drift.drifted_count}/${s.metrics.drift.total_features} features shifted (${s.metrics.drift.drifted_pct}%)`
-                          : `P-VALUE: ${(s?.metrics?.drift?.avg_p_value ?? 0).toFixed(4)}`
+                          : `p-value: ${(s?.metrics?.drift?.avg_p_value ?? 0).toFixed(4)}`
                         }
                       </div>
                     </div>
 
                     {s?.metrics?.drift?.severity_reason && (
-                      <div style={{
-                        padding: '1rem',
-                        background: s?.metrics?.drift?.status === 'STABLE'
-                          ? 'rgba(16,185,129,0.05)'
-                          : s?.metrics?.drift?.status === 'LOW DRIFT'
-                            ? 'rgba(245,158,11,0.05)'
-                            : 'rgba(244,63,94,0.05)',
-                        borderRadius: '1rem',
-                        border: `1px solid ${s?.metrics?.drift?.status === 'STABLE'
-                          ? 'rgba(16,185,129,0.12)'
-                          : s?.metrics?.drift?.status === 'LOW DRIFT'
-                            ? 'rgba(245,158,11,0.12)'
-                            : 'rgba(244,63,94,0.12)'}`
-                      }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                          <AlertTriangle size={14} style={{ color: s?.metrics?.drift?.status === 'STABLE' ? '#10b981' : '#f59e0b' }} />
-                          <span style={{ fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em',
-                            color: s?.metrics?.drift?.status === 'STABLE' ? '#059669' : s?.metrics?.drift?.status === 'LOW DRIFT' ? '#d97706' : '#e11d48'
-                          }}>
-                            Why this status?
-                          </span>
-                        </div>
-                        <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: '0 0 0.5rem 0', lineHeight: 1.4, fontWeight: 500 }}>
+                      <div style={{ borderLeft: `3px solid ${s?.metrics?.drift?.status === 'STABLE' ? '#047857' : '#b45309'}`, paddingLeft: '0.75rem' }}>
+                        <p style={{ fontSize: '0.78rem', color: '#334155', margin: 0, lineHeight: 1.45 }}>
                           {s.metrics.drift.severity_reason}
                         </p>
-
-                        {/* Top Drifted Features */}
-                        {(s?.metrics?.drift?.top_drifted || []).length > 0 ? (
-                          <div style={{ marginTop: '0.6rem' }}>
-                            <div style={{ fontSize: '0.6rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>
-                              Top Shifted Features
-                            </div>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                              {s.metrics.drift.top_drifted.map((f, i) => (
-                                <div key={i} style={{
-                                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                                  padding: '0.3rem 0.5rem',
-                                  background: 'rgba(0,0,0,0.02)',
-                                  borderRadius: '0.4rem',
-                                  borderLeft: '3px solid #f43f5e'
-                                }}>
-                                  <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-primary)' }}>{f.feature}</span>
-                                  <span style={{ fontSize: '0.6rem', color: '#f43f5e', fontWeight: 700 }}>KS: {f.ks_statistic}</span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        ) : (
-                          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontStyle: 'italic', marginTop: '0.5rem' }}>
-                            No individual features show statistically significant drift.
+                        {(s?.metrics?.drift?.top_drifted || []).length > 0 && (
+                          <div style={{ marginTop: '0.45rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                            {s.metrics.drift.top_drifted.map((f, i) => (
+                              <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem' }}>
+                                <span style={{ fontWeight: 600, color: '#0f172a' }}>{formatFeatureName(f.feature)}</span>
+                                <span style={{ color: '#be123c', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>KS: {f.ks_statistic}</span>
+                              </div>
+                            ))}
                           </div>
                         )}
                       </div>
@@ -348,56 +311,35 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
                   </div>
 
                   {/* Column 3: Recommended Actions & Strategy */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', background: 'rgba(0,0,0,0.01)', padding: '1rem', borderRadius: '1rem', border: '1px solid var(--border)' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem', marginBottom: '0.25rem' }}>
-                      Actions & Strategy
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', borderTop: '2px solid #b45309', paddingTop: '0.65rem' }}>
+                    <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>
+                      Actions &amp; Strategy
                     </div>
 
-                    {/* Recommended Actions */}
-                    <div style={{ background: 'var(--bg-input)', padding: '0.85rem 1rem', borderRadius: '1rem', border: '1px solid var(--border)' }}>
-                      <div style={{ fontSize: '0.65rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.5rem' }}>
-                        Recommended Actions
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                        {(s?.metrics?.drift?.recommended_actions || []).length > 0 ? (
-                          s.metrics.drift.recommended_actions.map((action, i) => (
-                            <div key={i} style={{
-                              display: 'flex', alignItems: 'flex-start', gap: '0.4rem',
-                              fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 500, lineHeight: 1.3
-                            }}>
-                              <CheckCircle size={12} style={{ color: '#10b981', marginTop: '0.1rem', flexShrink: 0 }} />
-                              <span>{action}</span>
-                            </div>
-                          ))
-                        ) : (
-                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.4rem', fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 500, lineHeight: 1.3 }}>
-                            <CheckCircle size={12} style={{ color: '#10b981', marginTop: '0.1rem', flexShrink: 0 }} />
-                            <span>No immediate retraining actions needed. Keep monitoring routinely.</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                      {(s?.metrics?.drift?.recommended_actions || []).length > 0 ? (
+                        s.metrics.drift.recommended_actions.map((action, i) => (
+                          <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.4rem', fontSize: '0.78rem', color: '#334155', lineHeight: 1.4 }}>
+                            <CheckCircle size={14} style={{ color: '#047857', marginTop: '0.12rem', flexShrink: 0 }} aria-hidden="true" />
+                            <span>{action}</span>
                           </div>
-                        )}
-                      </div>
+                        ))
+                      ) : (
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.4rem', fontSize: '0.78rem', color: '#334155', lineHeight: 1.4 }}>
+                          <CheckCircle size={14} style={{ color: '#047857', marginTop: '0.12rem', flexShrink: 0 }} aria-hidden="true" />
+                          <span>No immediate retraining actions needed.</span>
+                        </div>
+                      )}
                     </div>
 
-                    {/* Mini Metric Guide */}
-                    <div style={{ padding: '0.85rem 1rem', background: 'rgba(99,102,241,0.04)', borderRadius: '1rem', border: '1px solid rgba(99,102,241,0.1)' }}>
-                      <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.75rem', fontWeight: 900, color: '#6366f1', display: 'flex', alignItems: 'center', gap: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                        <Lightbulb size={14} /> Metrics Guide
-                      </h4>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.7rem', color: 'var(--text-secondary)', lineHeight: 1.3 }}>
-                        <div>
-                          <strong>ROC-AUC:</strong> Predictor grade (perfect score is 100%).
-                        </div>
-                        <div>
-                          <strong>Data Drift:</strong> Detects if incoming behavior shifts from training distributions using KS analysis.
-                        </div>
-                      </div>
+                    <div style={{ fontSize: '0.76rem', color: '#475569', lineHeight: 1.45, borderTop: '1px solid #eef2f6', paddingTop: '0.55rem' }}>
+                      <strong>ROC-AUC:</strong> Predictor grade (100% is ideal).<br />
+                      <strong>Data Drift:</strong> KS test comparing current vs. training patterns.
                     </div>
 
-                    <div style={{ padding: '0.6rem 0.8rem', background: 'rgba(16,185,129,0.08)', borderRadius: '0.75rem', border: '1px solid rgba(16,185,129,0.15)', fontSize: '0.75rem', color: '#059669', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: 'auto' }}>
-                      <CheckCircle size={14} />
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        Model: <strong>{s?.model_info?.name || 'Random Forest'}</strong> · {s?.model_info?.features_used?.length || 0} features
-                      </span>
+                    <div style={{ fontSize: '0.76rem', color: '#047857', fontWeight: 700, marginTop: 'auto', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <CheckCircle size={14} aria-hidden="true" />
+                      <span>Model: <strong>{s?.model_info?.name || 'Random Forest'}</strong> · {s?.model_info?.features_used?.length || 0} features</span>
                     </div>
                   </div>
                 </div>

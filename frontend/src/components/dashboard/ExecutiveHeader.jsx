@@ -13,11 +13,11 @@ export default function ExecutiveHeader({ totalUsers, s, onExportAll }) {
     <header
       className="exec-header"
       style={{
-        padding: '1.35rem 0 1.1rem',
+        padding: '0.85rem 0 0.75rem',
         display: 'flex',
         justifyContent: 'space-between',
-        alignItems: 'flex-end',
-        gap: '1rem',
+        alignItems: 'center',
+        gap: '0.75rem',
         flexWrap: 'wrap',
         borderBottom: '1px solid #e2e8f0'
       }}
