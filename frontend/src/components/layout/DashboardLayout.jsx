@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import {
   Users, Activity, ShieldAlert, RefreshCw,
   Database, Download, Upload, FlaskConical,
-  Brain, Zap, FileText, LayoutDashboard, Award, AlertTriangle, Info, ChevronDown
+  Brain, Zap, FileText, LayoutDashboard, Award, AlertTriangle, Info, ChevronDown, Eye
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -20,6 +20,7 @@ import ExplainabilityTab from '../dashboard/ExplainabilityTab';
 import SimulationTab from '../dashboard/SimulationTab';
 import UsersTab from '../dashboard/UsersTab';
 import { loadCampaignQueue } from '../dashboard/CampaignDrawer';
+import DatasetDrawer from '../dashboard/DatasetDrawer';
 import { Section } from '../ui/DashboardComponents';
 import InsightBanner from '../ui/InsightBanner';
 
@@ -32,8 +33,13 @@ const NAV_ITEMS = [
   { id: 'users', label: 'Customer List', icon: Users, desc: 'Who to contact first' }
 ];
 
+const FALLBACK_DATASET_DESCS = {
+  'upi_transactions.csv': '800 users · Daily UPI payment logs',
+  'tax_form26as_style.csv': 'Quarterly TDS & income credit records',
+};
+
 export default function DashboardLayout({
-  data, loading, error, isSyncingLive, isUploaded, datasets, selectedDataset, onDatasetChange,
+  data, loading, error, isSyncingLive, isUploaded, datasets, datasetDetails = [], selectedDataset, onDatasetChange,
   onFileUpload, uploading, fetchDemoData,
   llmHypotheses, fetchLlmHypothesesMutation, llmLoading,
   onShowLanding
@@ -46,18 +52,34 @@ export default function DashboardLayout({
   const [segmentFilter, setSegmentFilter] = useState(null);
   const [campaignQueueCount, setCampaignQueueCount] = useState(() => loadCampaignQueue().length);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [datasetMenuOpen, setDatasetMenuOpen] = useState(false);
+  const [showDatasetDrawer, setShowDatasetDrawer] = useState(false);
   const exportMenuRef = useRef(null);
+  const datasetMenuRef = useRef(null);
 
   useEffect(() => {
-    if (!exportMenuOpen) return;
+    if (!exportMenuOpen && !datasetMenuOpen) return;
     const handleClickOutside = (e) => {
-      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target)) {
+      if (exportMenuOpen && exportMenuRef.current && !exportMenuRef.current.contains(e.target)) {
         setExportMenuOpen(false);
+      }
+      if (datasetMenuOpen && datasetMenuRef.current && !datasetMenuRef.current.contains(e.target)) {
+        setDatasetMenuOpen(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        setExportMenuOpen(false);
+        setDatasetMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [exportMenuOpen]);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [exportMenuOpen, datasetMenuOpen]);
 
   const fetchLlmHypotheses = async () => {
     try {
@@ -145,11 +167,31 @@ export default function DashboardLayout({
 
   const activeNavItem = NAV_ITEMS.find(item => item.id === activeTab) || NAV_ITEMS[0];
 
+  const activeDatasetLabel = selectedDataset
+    ? selectedDataset
+    : isUploaded
+      ? 'Custom File Upload'
+      : `${(s?.domain || 'UPI').toUpperCase()} Demo Dataset`;
+
+  const datasetOptions = (datasets || []).map((name) => {
+    const match = datasetDetails.find((d) => d.name === name);
+    return {
+      name,
+      description: match?.description || FALLBACK_DATASET_DESCS[name] || 'Customer transaction dataset',
+    };
+  });
+
   return (
     <div className="sidebar-app-layout">
       <a href="#main-content" className="skip-link">Skip to main content</a>
       <ShapModal userId={shapUser} onClose={() => setShapUser(null)} />
       <ModelIntelligenceGuide isOpen={showGuide} onClose={() => setShowGuide(false)} />
+      <DatasetDrawer
+        isOpen={showDatasetDrawer}
+        onClose={() => setShowDatasetDrawer(false)}
+        datasetLabel={activeDatasetLabel}
+        data={data}
+      />
 
       {/* ───────── Sidebar ───────── */}
       <aside className="sidebar-container" aria-label="Sidebar">
@@ -168,21 +210,23 @@ export default function DashboardLayout({
           </div>
         </button>
 
-        {/* Dataset Status Badge */}
+        {/* Clickable Dataset Status Pill -> Opens Inspect Dataset Drawer */}
         {data && (
-          <div
+          <button
+            type="button"
             className="sidebar-dataset-badge"
-            title={selectedDataset || (isUploaded ? 'Custom File Upload' : `${(s?.domain || 'UPI').toUpperCase()} Demo Dataset`)}
+            onClick={() => setShowDatasetDrawer(true)}
+            title="Click to inspect raw data rows, column health & auto-mapping"
+            style={{ cursor: 'pointer', width: '100%', justifyContent: 'space-between', textAlign: 'left' }}
           >
-            <div className="status-dot-pulse" />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {selectedDataset
-                ? selectedDataset
-                : isUploaded
-                  ? 'Custom File Upload'
-                  : `${(s?.domain || 'UPI').toUpperCase()} Demo Dataset`}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+              <span className="status-dot-pulse" aria-hidden="true" />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {activeDatasetLabel}
+              </span>
             </span>
-          </div>
+            <Eye size={14} aria-hidden="true" style={{ flexShrink: 0, opacity: 0.85 }} />
+          </button>
         )}
 
         {/* Navigation Section Title */}
@@ -259,18 +303,101 @@ export default function DashboardLayout({
             )}
           </div>
           <div className="controls-row tour-dataset">
-            <select
-              className="select-dataset"
-              value={selectedDataset}
-              onChange={(e) => onDatasetChange(e.target.value)}
-              style={{ maxWidth: '175px', padding: '0.45rem 2rem 0.45rem 0.7rem', fontSize: '0.8rem' }}
-            >
-              <option value="">Select Dataset</option>
-              {datasets?.map(ds => <option key={ds} value={ds}>{ds}</option>)}
-            </select>
+            {/* Custom Dataset Picker with 1-line descriptions */}
+            <div ref={datasetMenuRef} style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="btn-outline"
+                onClick={() => setDatasetMenuOpen((v) => !v)}
+                aria-haspopup="listbox"
+                aria-expanded={datasetMenuOpen}
+                style={{
+                  padding: '0.45rem 0.72rem',
+                  fontSize: '0.8rem',
+                  whiteSpace: 'nowrap',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  maxWidth: '185px',
+                }}
+              >
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {selectedDataset || 'Select Dataset'}
+                </span>
+                <ChevronDown size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+              </button>
+              {datasetMenuOpen && (
+                <div
+                  role="listbox"
+                  aria-label="Available datasets"
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    top: 'calc(100% + 6px)',
+                    width: '290px',
+                    background: '#ffffff',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '10px',
+                    boxShadow: '0 12px 32px rgba(15, 23, 42, 0.14)',
+                    padding: '0.35rem',
+                    zIndex: 220,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.2rem',
+                  }}
+                >
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={!selectedDataset}
+                    onClick={() => {
+                      setDatasetMenuOpen(false);
+                      onDatasetChange('');
+                    }}
+                    style={{
+                      padding: '0.48rem 0.65rem',
+                      borderRadius: '7px',
+                      border: 'none',
+                      background: !selectedDataset ? 'rgba(67,56,202,0.08)' : 'transparent',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ fontSize: '0.79rem', fontWeight: 700, color: '#0f172a' }}>Default Demo Data</div>
+                    <div style={{ fontSize: '0.71rem', color: '#596579' }}>Instant pre-loaded UPI dataset</div>
+                  </button>
+                  {datasetOptions.map((ds) => {
+                    const active = selectedDataset === ds.name;
+                    return (
+                      <button
+                        key={ds.name}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onClick={() => {
+                          setDatasetMenuOpen(false);
+                          onDatasetChange(ds.name);
+                        }}
+                        style={{
+                          padding: '0.48rem 0.65rem',
+                          borderRadius: '7px',
+                          border: 'none',
+                          background: active ? 'rgba(67,56,202,0.08)' : 'transparent',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ fontSize: '0.79rem', fontWeight: 700, color: active ? '#4338ca' : '#0f172a' }}>{ds.name}</div>
+                        <div style={{ fontSize: '0.71rem', color: '#596579' }}>{ds.description}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
             <label className="btn-primary" style={{ cursor: 'pointer', padding: '0.45rem 0.75rem', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
               <Upload size={15} />{uploading ? 'Processing…' : 'Upload'}
-              <input type="file" hidden onChange={onFileUpload} accept=".csv,.xlsx" />
+              <input type="file" hidden onClick={(e) => { e.target.value = ''; }} onChange={onFileUpload} accept=".csv,.xlsx" />
             </label>
             <button
               className="btn-outline"
@@ -440,6 +567,7 @@ export default function DashboardLayout({
                     }}
                     onInspectUser={(uid) => setShapUser(uid)}
                     onQueueChange={setCampaignQueueCount}
+                    onInspectDataset={() => setShowDatasetDrawer(true)}
                   />
                 </div>
               )}

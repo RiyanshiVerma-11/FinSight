@@ -18,6 +18,29 @@ export const useDatasets = () => {
   });
 };
 
+export const useDatasetCatalog = () => {
+  return useQuery({
+    queryKey: ['dataset-catalog'],
+    queryFn: async () => {
+      const { data } = await axios.get(`${API_URL}/list-datasets`);
+      return data.dataset_details || [];
+    },
+    staleTime: 5 * 60 * 1000,
+    retry: 1
+  });
+};
+
+export const usePreviewUpload = () => {
+  return useMutation({
+    mutationFn: async (file) => {
+      const fd = new FormData();
+      fd.append('file', file);
+      const { data } = await axios.post(`${API_URL}/preview-upload`, fd);
+      return data;
+    }
+  });
+};
+
 export const useDemoFallback = (enabled = true) => {
   return useQuery({
     queryKey: ['demo-fallback'],

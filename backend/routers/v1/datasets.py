@@ -81,19 +81,108 @@ def _detect_domain(df: pd.DataFrame) -> str:
         
     return "generic"
 
+def _infer_friendly_dtype(col_name: str, series: pd.Series) -> str:
+    name = str(col_name).lower()
+    if any(k in name for k in ['date', 'time', 'ts', 'created_at', 'dob']):
+        return 'Date'
+    if any(k in name for k in ['amount', 'price', 'spend', 'salary', 'income', 'tds', 'balance', 'revenue', 'inr', 'usd', 'cost', 'ltv']):
+        return 'Currency'
+    if any(k in name for k in ['id', 'pan', 'tan', 'vpa', 'rrn', 'mcc', 'code']):
+        return 'ID'
+    if pd.api.types.is_datetime64_any_dtype(series):
+        return 'Date'
+    if pd.api.types.is_bool_dtype(series):
+        return 'Flag'
+    if pd.api.types.is_numeric_dtype(series):
+        return 'Number'
+    return 'Text'
+
+
+def _build_raw_profile(raw_df: pd.DataFrame) -> dict:
+    row_count = int(len(raw_df))
+    col_names = [str(c) for c in raw_df.columns]
+    total_cells = max(row_count * max(len(col_names), 1), 1)
+    null_cells = int(raw_df.isna().sum().sum())
+    clean_pct = round(max(0.0, 100.0 - (null_cells / total_cells) * 100.0), 1)
+
+    columns_health = []
+    for c in raw_df.columns:
+        miss_pct = round(float(raw_df[c].isna().mean() * 100.0), 1) if row_count > 0 else 0.0
+        columns_health.append({
+            "name": str(c),
+            "data_type": _infer_friendly_dtype(str(c), raw_df[c]),
+            "missing_pct": miss_pct,
+        })
+
+    preview_rows = []
+    for _, row in raw_df.head(8).iterrows():
+        item = {}
+        for c in raw_df.columns:
+            val = row[c]
+            if pd.isna(val):
+                item[str(c)] = ""
+            elif isinstance(val, (pd.Timestamp,)):
+                item[str(c)] = val.strftime("%Y-%m-%d %H:%M")
+            elif isinstance(val, (np.integer,)):
+                item[str(c)] = int(val)
+            elif isinstance(val, (np.floating,)):
+                item[str(c)] = round(float(val), 2)
+            else:
+                item[str(c)] = str(val)
+        preview_rows.append(item)
+
+    return {
+        "row_count": row_count,
+        "column_count": len(col_names),
+        "clean_pct": clean_pct,
+        "preview_columns": col_names,
+        "preview_rows": preview_rows,
+        "columns_health": columns_health,
+    }
+
+
+def _enrich_dataset_profile(profile: dict, prepared_df: pd.DataFrame) -> dict:
+    col_map = getattr(prepared_df, '_column_mapping', getattr(prepared_df, 'attrs', {}).get('column_mapping', {})) or {}
+    clean_map = {str(k): str(v) for k, v in col_map.items()}
+    for col_info in profile.get("columns_health", []):
+        col_info["mapped_to"] = clean_map.get(col_info["name"], None)
+
+    unique_users = int(prepared_df['user_id'].nunique()) if 'user_id' in prepared_df.columns else 0
+    date_range = None
+    if 'timestamp' in prepared_df.columns:
+        ts = pd.to_datetime(prepared_df['timestamp'], errors='coerce').dropna()
+        if not ts.empty:
+            t_min, t_max = ts.min(), ts.max()
+            days = max(1, int((t_max - t_min).days))
+            months = max(1, round(days / 30.4))
+            start_lbl = t_min.strftime("%b %Y")
+            end_lbl = t_max.strftime("%b %Y")
+            span_text = f"{months} mo" if months == 1 else f"{months} mos"
+            label = f"{start_lbl} – {end_lbl} ({span_text})" if start_lbl != end_lbl else f"{start_lbl} ({days} days)"
+            date_range = {"start": start_lbl, "end": end_lbl, "days": days, "label": label}
+
+    profile["unique_users"] = unique_users
+    profile["date_range"] = date_range
+    profile["column_mapping"] = clean_map
+    return profile
+
+
 def _prepare_data_df(df: pd.DataFrame) -> pd.DataFrame:
+    raw_profile = _build_raw_profile(df)
     domain = _detect_domain(df)
     logger.info(f"🔍 Domain detected: {domain.upper()}")
     if domain == "upi":
-        return _prepare_upi_df(df)
+        prepared = _prepare_upi_df(df)
     elif domain == "tax":
-        return _prepare_tax_df(df)
+        prepared = _prepare_tax_df(df)
     elif domain == "bank_churn":
-        return _prepare_bank_churn_df(df)
+        prepared = _prepare_bank_churn_df(df)
     elif domain == "retail":
-        return _prepare_retail_df(df)
+        prepared = _prepare_retail_df(df)
     else:
-        return _prepare_generic_df(df)
+        prepared = _prepare_generic_df(df)
+    prepared.attrs['dataset_profile'] = _enrich_dataset_profile(raw_profile, prepared)
+    return prepared
 
 def normalize_col(c: str) -> str:
     return c.lower().strip().replace(' ', '').replace('_', '').replace('-', '')
@@ -536,6 +625,7 @@ def _process_dataframe(df: pd.DataFrame, cache_key: str = "_default") -> dict:
 
     column_mapping = getattr(df, '_column_mapping', getattr(df, 'attrs', {}).get('column_mapping', {}))
     clean_mapping = {str(k): str(v) for k, v in column_mapping.items()} if column_mapping else {}
+    dataset_profile = getattr(df, 'attrs', {}).get('dataset_profile')
 
     summary = {
         "total_users": int(final_df['user_id'].nunique()),
@@ -544,6 +634,7 @@ def _process_dataframe(df: pd.DataFrame, cache_key: str = "_default") -> dict:
         "data_health": eng._calculate_data_health(df),
         "is_summary_data": bool('_is_summary' in df.columns and df['_is_summary'].any()),
         "column_mapping": clean_mapping,
+        "dataset_profile": dataset_profile,
         "segments": segments_dict,
         "lifecycle_stages": final_df['lifecycle'].value_counts().to_dict(),
         "top_drivers": drivers,
@@ -649,13 +740,33 @@ async def _analyze_all_live():
 #  Router Endpoints
 # ──────────────────────────────────────
 
+_DATASET_DESCRIPTIONS = {
+    "upi_transactions.csv": "800 users · Daily UPI payment logs",
+    "tax_form26as_style.csv": "Quarterly TDS & income credit records",
+}
+
+
 @router.get("/list-datasets")
 async def list_datasets():
     if not os.path.exists(state.DATASET_DIR):
         os.makedirs(state.DATASET_DIR, exist_ok=True)
-        return {"datasets": []}
-    files = [f for f in os.listdir(state.DATASET_DIR) if f.endswith(('.csv', '.xlsx'))]
-    return {"datasets": files}
+        return {"datasets": [], "dataset_details": []}
+    files = sorted([f for f in os.listdir(state.DATASET_DIR) if f.endswith(('.csv', '.xlsx'))])
+    details = []
+    for f in files:
+        desc = _DATASET_DESCRIPTIONS.get(f)
+        if not desc:
+            lower = f.lower()
+            if 'upi' in lower:
+                desc = "UPI payment transaction logs"
+            elif 'tax' in lower or '26as' in lower:
+                desc = "Quarterly TDS & income credit records"
+            elif 'churn' in lower or 'bank' in lower:
+                desc = "Customer banking & account activity"
+            else:
+                desc = "Customer transaction dataset"
+        details.append({"name": f, "description": desc})
+    return {"datasets": files, "dataset_details": details}
 
 @router.get("/analyze-local")
 async def analyze_local(filename: str = Query(...)):

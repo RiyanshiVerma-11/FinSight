@@ -14,6 +14,7 @@ import {
 } from '../../utils/formatters';
 import MetricCards from './MetricCards';
 import ExecutiveHeader from './ExecutiveHeader';
+import DatasetContextBar from './DatasetContextBar';
 import ActionPlanSection from './ActionPlanSection';
 import CampaignDrawer from './CampaignDrawer';
 
@@ -68,7 +69,8 @@ export default function ExecutiveDashboard({
   onExportAll,
   onNavigate,
   onInspectUser,
-  onQueueChange
+  onQueueChange,
+  onInspectDataset
 }) {
   const domain = data?.summary?.domain || 'generic';
   const [showOnboardingList, setShowOnboardingList] = useState(false);
@@ -204,6 +206,8 @@ export default function ExecutiveDashboard({
   return (
     <div className="executive-open-canvas" style={{ width: '100%' }}>
       <ExecutiveHeader totalUsers={totalUsers} s={s} onExportAll={onExportAll} />
+
+      <DatasetContextBar data={data} onInspect={onInspectDataset} />
 
       {/* Expandable Segment Detail Band (splashed directly on canvas with left accent) */}
       <AnimatePresence>

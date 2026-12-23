@@ -16,6 +16,61 @@ router = APIRouter()
 # Reuse a dedicated thread pool for CPU-heavy ML analysis during uploads.
 _ml_executor = ThreadPoolExecutor(max_workers=4)
 
+_DOMAIN_LABELS = {
+    "upi": "UPI & Payment Logs",
+    "tax": "Tax / Form 26AS Records",
+    "retail": "Retail Transactional Data",
+    "bank_churn": "Banking Customer Accounts",
+    "generic": "Customer Activity Logs",
+}
+
+
+def _read_uploaded_df(filename: str, contents: bytes) -> pd.DataFrame:
+    if filename.endswith('.csv'):
+        for enc in ['utf-8-sig', 'utf-8', 'ISO-8859-1']:
+            try:
+                return pd.read_csv(io.BytesIO(contents), encoding=enc, sep=None, engine='python')
+            except Exception:
+                continue
+        raise HTTPException(status_code=400, detail="Could not read CSV with any encoding.")
+    try:
+        return pd.read_excel(io.BytesIO(contents))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Could not read file: {str(e)}")
+
+
+@router.post("/preview-upload")
+async def preview_uploaded_data(file: UploadFile = File(...)):
+    """Lightweight pre-analysis check returning domain, schema mapping, quality, and sample rows."""
+    filename = file.filename or ""
+    if not filename.endswith(('.csv', '.xlsx')):
+        raise HTTPException(status_code=400, detail="Only CSV or XLSX files are supported.")
+
+    contents = await file.read()
+    raw_df = _read_uploaded_df(filename, contents)
+    domain = _detect_domain(raw_df)
+    prepared = _prepare_data_df(raw_df)
+    profile = prepared.attrs.get('dataset_profile', {})
+    required = ['user_id', 'timestamp', 'amount']
+    missing_required = [c for c in required if c not in prepared.columns]
+    duplicate_rows = int(raw_df.duplicated().sum())
+    # If summary-style (one row per ID), check duplicate IDs
+    uid_col = 'user_id' if 'user_id' in prepared.columns else None
+    duplicate_ids = 0
+    if uid_col and prepared.attrs.get('dataset_profile', {}).get('row_count', 0) == int(prepared[uid_col].nunique()):
+        duplicate_ids = int(prepared[uid_col].duplicated().sum())
+
+    return {
+        "filename": filename,
+        "domain": domain,
+        "domain_label": _DOMAIN_LABELS.get(domain, "Customer Activity Logs"),
+        "missing_required": missing_required,
+        "duplicate_rows": duplicate_rows,
+        "duplicate_ids": duplicate_ids,
+        "dataset_profile": profile,
+    }
+
+
 @router.post("/analyze")
 async def analyze_data(file: UploadFile = File(...)):
     filename = file.filename or ""
@@ -23,24 +78,8 @@ async def analyze_data(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="Only CSV or XLSX files are supported.")
     
     contents = await file.read()
-    df = None
-    if filename.endswith('.csv'):
-        for enc in ['utf-8-sig', 'utf-8', 'ISO-8859-1']:
-            try:
-                df = pd.read_csv(io.BytesIO(contents), encoding=enc, sep=None, engine='python')
-                logger.info(f"CSV parsed OK with encoding={enc}, shape={df.shape}")
-                break
-            except Exception:
-                continue
-        if df is None:
-            raise HTTPException(status_code=400, detail="Could not read CSV with any encoding.")
-    else:
-        try:
-            df = pd.read_excel(io.BytesIO(contents))
-        except Exception as e:
-            raise HTTPException(status_code=400, detail=f"Could not read file: {str(e)}")
-    
-    logger.info(f"Upload '{file.filename}' raw columns: {list(df.columns)}")
+    df = _read_uploaded_df(filename, contents)
+    logger.info(f"Upload '{file.filename}' shape={df.shape}, raw columns: {list(df.columns)}")
     domain = _detect_domain(df)
     logger.info(f"Upload '{file.filename}' detected domain: {domain.upper()}")
     df = _prepare_data_df(df)

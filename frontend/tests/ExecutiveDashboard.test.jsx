@@ -127,4 +127,10 @@ describe('ExecutiveDashboard', () => {
     expect(screen.getByText(/Who they are:/i)).toBeInTheDocument();
     expect(screen.getByText(/What to do:/i)).toBeInTheDocument();
   });
+
+  it('renders Dataset Context Bar with domain, volume, and quality', () => {
+    expect(screen.getByRole('region', { name: /Dataset context summary/i })).toBeInTheDocument();
+    expect(screen.getByText(/Detected Domain:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Data Quality:/i)).toBeInTheDocument();
+  });
 });
