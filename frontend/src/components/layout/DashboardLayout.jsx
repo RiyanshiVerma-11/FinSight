@@ -1,15 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
   Users, Activity, ShieldAlert, RefreshCw,
   Database, Download, Upload, FlaskConical,
-  Brain, Zap, FileText, LayoutDashboard, Award, AlertTriangle, Info
+  Brain, Zap, FileText, LayoutDashboard, Award, AlertTriangle, Info, ChevronDown
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import confetti from 'canvas-confetti';
 
 import { getRiskThresholds } from '../../utils/formatters';
+import { APP_VERSION } from '../../utils/constants';
 import ShapModal from '../dashboard/ShapModal';
 import ModelIntelligenceGuide from '../dashboard/ModelIntelligenceGuide';
 import ExecutiveDashboard from '../dashboard/ExecutiveDashboard';
@@ -44,6 +45,19 @@ export default function DashboardLayout({
   const [showInsightBanner, setShowInsightBanner] = useState(false);
   const [segmentFilter, setSegmentFilter] = useState(null);
   const [campaignQueueCount, setCampaignQueueCount] = useState(() => loadCampaignQueue().length);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const exportMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const handleClickOutside = (e) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target)) {
+        setExportMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [exportMenuOpen]);
 
   const fetchLlmHypotheses = async () => {
     try {
@@ -143,7 +157,7 @@ export default function DashboardLayout({
           <Activity size={28} strokeWidth={2.5} color="#6366f1" />
           <div className="brand-text-group">
             <span className="brand-title">Fin<span className="logo-gradient">Sight</span></span>
-            <span className="version-badge">v3.0</span>
+            <span className="version-badge">{APP_VERSION}</span>
           </div>
         </div>
 
@@ -235,31 +249,117 @@ export default function DashboardLayout({
             )}
           </div>
           <div className="controls-row tour-dataset">
-            <select className="select-dataset" value={selectedDataset} onChange={(e) => onDatasetChange(e.target.value)}>
-              <option value="">Select Local Dataset</option>
+            <select
+              className="select-dataset"
+              value={selectedDataset}
+              onChange={(e) => onDatasetChange(e.target.value)}
+              style={{ maxWidth: '175px', padding: '0.45rem 2rem 0.45rem 0.7rem', fontSize: '0.8rem' }}
+            >
+              <option value="">Select Dataset</option>
               {datasets?.map(ds => <option key={ds} value={ds}>{ds}</option>)}
             </select>
-            <label className="btn-primary" style={{ cursor: 'pointer' }}>
-              <Upload size={17} />{uploading ? 'Processing…' : 'Upload'}
+            <label className="btn-primary" style={{ cursor: 'pointer', padding: '0.45rem 0.75rem', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+              <Upload size={15} />{uploading ? 'Processing…' : 'Upload'}
               <input type="file" hidden onChange={onFileUpload} accept=".csv,.xlsx" />
             </label>
             <button
               className="btn-outline"
               onClick={() => setShowInsightBanner(v => !v)}
               title="Toggle plain-English walkthrough"
-              style={{ padding: '0.45rem 0.7rem', fontSize: '0.8rem' }}
+              style={{ padding: '0.45rem 0.68rem', fontSize: '0.8rem', whiteSpace: 'nowrap' }}
             >
-              <Info size={15} /> {showInsightBanner ? 'Hide Guide' : 'Guide'}
+              <Info size={14} /> {showInsightBanner ? 'Hide Guide' : 'Guide'}
             </button>
-            <button className="btn-outline" onClick={fetchDemoData} style={{ padding: '0.45rem 0.75rem', fontSize: '0.8rem' }}>
-              <Database size={15} /> Demo Data
+            <button className="btn-outline" onClick={fetchDemoData} style={{ padding: '0.45rem 0.68rem', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+              <Database size={14} /> Demo Data
             </button>
             {data && (
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button className="btn-outline" onClick={exportCSV}><Download size={17} /> CSV</button>
-                <button className="btn-primary" onClick={exportPDF} style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', border: 'none', color: 'white' }}>
-                  <FileText size={17} /> Export PDF
+              <div ref={exportMenuRef} style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => setExportMenuOpen((v) => !v)}
+                  aria-haspopup="menu"
+                  aria-expanded={exportMenuOpen}
+                  style={{
+                    background: 'linear-gradient(135deg, #4f46e5, #7c3aed)',
+                    border: 'none',
+                    color: 'white',
+                    padding: '0.45rem 0.75rem',
+                    fontSize: '0.8rem',
+                    whiteSpace: 'nowrap',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem'
+                  }}
+                >
+                  <Download size={14} /> Export <ChevronDown size={14} />
                 </button>
+                {exportMenuOpen && (
+                  <div
+                    role="menu"
+                    style={{
+                      position: 'absolute',
+                      right: 0,
+                      top: 'calc(100% + 6px)',
+                      minWidth: '155px',
+                      background: '#ffffff',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '10px',
+                      boxShadow: '0 10px 28px rgba(15, 23, 42, 0.14)',
+                      padding: '0.35rem',
+                      zIndex: 200,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.2rem'
+                    }}
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => { setExportMenuOpen(false); exportCSV(); }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        width: '100%',
+                        padding: '0.48rem 0.65rem',
+                        borderRadius: '7px',
+                        border: 'none',
+                        background: 'transparent',
+                        color: '#0f172a',
+                        fontSize: '0.78rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        textAlign: 'left'
+                      }}
+                    >
+                      <Download size={14} color="#475569" /> Export CSV
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => { setExportMenuOpen(false); exportPDF(); }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        width: '100%',
+                        padding: '0.48rem 0.65rem',
+                        borderRadius: '7px',
+                        border: 'none',
+                        background: 'transparent',
+                        color: '#0f172a',
+                        fontSize: '0.78rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        textAlign: 'left'
+                      }}
+                    >
+                      <FileText size={14} color="#4f46e5" /> Export PDF
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

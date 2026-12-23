@@ -220,7 +220,7 @@ def test_recency_target_strictly_lower():
     engine = AnalyticsEngine()
     
     # Test unit formatter directly
-    assert engine._format_feature_unit("UPI Transaction Count") == "upi transactions"
+    assert engine._format_feature_unit("UPI Transaction Count") == "UPI transactions"
     assert engine._format_feature_unit("Frequency") == "transactions"
     assert engine._format_feature_unit("Number of Purchases") == "purchases"
     assert engine._format_feature_unit("Tenure", is_tenure=True) == "days of tenure"

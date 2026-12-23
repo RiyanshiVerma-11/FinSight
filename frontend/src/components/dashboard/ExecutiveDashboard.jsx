@@ -9,7 +9,7 @@ import {
   Briefcase, Activity, Lightbulb, Brain, Info, ShieldCheck,
   Filter, Send, Sparkles, ArrowRight
 } from 'lucide-react';
-import { COLORS, CHART_COLORS, PERSONA_DEFINITIONS } from '../../utils/constants';
+import { COLORS, CHART_COLORS, PERSONA_DEFINITIONS, APP_VERSION } from '../../utils/constants';
 import {
   formatCurrency, formatMetricPct, getSegmentDisplay,
   formatFeatureName, getRiskThresholds
@@ -942,7 +942,7 @@ export default function ExecutiveDashboard({
               return aucDiff >= 0 ? `(+${aucDiff.toFixed(1)}% vs baseline)` : `(${aucDiff.toFixed(1)}% vs baseline)`;
             })()}
           </span>
-          <span>FinSight AI · v3.2.0</span>
+          <span>FinSight AI · {APP_VERSION}</span>
         </div>
       </motion.div>
 

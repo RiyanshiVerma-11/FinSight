@@ -1201,7 +1201,7 @@ class AnalyticsEngine:
         raw_priority = rfm_df['churn_probability'] * rfm_df['revenue_at_risk']
         rfm_df['priority_score'] = raw_priority.rank(pct=True).mul(100).round(1)
 
-        for col in ['revenue_at_risk', 'predicted_ltv']:
+        for col in ['predicted_ltv']:
             if col in rfm_df.columns:
                 limit = rfm_df[col].quantile(0.99)
                 rfm_df[col] = rfm_df[col].clip(lower=0, upper=limit)
@@ -2429,11 +2429,40 @@ class AnalyticsEngine:
         raw = raw.strip()
         if raw in ['frequency', 'freq']:
             return 'transactions'
+        # Restore acronym casing (e.g. "upi" -> "UPI")
+        acronyms = {'upi': 'UPI', 'emi': 'EMI', 'tds': 'TDS', 'kyc': 'KYC', 'rfm': 'RFM', 'ltv': 'LTV'}
+        raw = ' '.join(acronyms.get(tok, tok) for tok in raw.split())
         if raw.endswith('s'):
             return raw
         if any(raw.endswith(w) for w in ['purchase', 'order', 'transaction', 'txn', 'event', 'session']):
             return f"{raw}s"
         return f"{raw} transactions"
+
+    @staticmethod
+    def _humanize_feature_name(name):
+        """Convert raw snake_case feature names into clean UI titles."""
+        if not name:
+            return 'Engagement'
+        known = {
+            'min_spend': 'Minimum Spend',
+            'max_spend': 'Peak Spend',
+            'avg_basket_value': 'Avg Order Value',
+            'monetary_velocity': 'Daily Spend Pace',
+            'frequency_velocity': 'Transaction Pace',
+            'log_frequency': 'Transaction Frequency',
+            'ipi_median': 'Payment Interval (Days)',
+            'recency_deviation': 'Gap vs. Usual Habit',
+            'failure_rate': 'Payment Failure Rate',
+            'recent_spend_ratio': 'Recent Spend Share',
+            'rfm_score': 'Loyalty Score',
+        }
+        key = str(name).strip().lower()
+        if key in known:
+            return known[key]
+        if '_' not in str(name):
+            return str(name)
+        acronyms = {'upi': 'UPI', 'emi': 'EMI', 'tds': 'TDS', 'kyc': 'KYC', 'rfm': 'RFM', 'ltv': 'LTV', 'ipi': 'IPI'}
+        return ' '.join(acronyms.get(tok, tok.title()) for tok in key.split('_'))
 
     # ────────────────────────────────────────────
     #  6. Data-Driven Hypotheses
@@ -2499,7 +2528,7 @@ class AnalyticsEngine:
         for driver_info in drivers[:8]: # Check top 8 to ensure we get 3 distinct concepts
             if len(hypotheses) >= 3: break
             raw_feat = driver_info.get('raw_feature', '').lower()
-            display_feat = driver_info.get('feature', 'Engagement')
+            display_feat = self._humanize_feature_name(driver_info.get('feature', 'Engagement'))
             
             # ── Enterprise Safety: Exclude Tax/Metadata columns from Strategy ──
             if any(x in raw_feat for x in ['pan', 'tan', 'id', 'ts', 'cluster', 'rank', 'score', 'month', 'year']):

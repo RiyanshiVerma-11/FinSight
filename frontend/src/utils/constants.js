@@ -1,3 +1,5 @@
+export const APP_VERSION = 'v3.2.0';
+
 export const COLORS = ['#10b981', '#6366f1', '#06b6d4', '#f59e0b', '#f43f5e', '#8b5cf6'];
 
 export const SEGMENT_COLORS = {
