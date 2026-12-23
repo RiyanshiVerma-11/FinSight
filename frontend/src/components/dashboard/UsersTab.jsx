@@ -40,25 +40,25 @@ export default function UsersTab({ setShapUser, data, s, globalSimResult, export
                     </div>
                     <div style={{ display: 'flex', gap: '1.5rem' }}>
                       <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>High Risk Users</div>
-                        <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--accent-rose)' }}>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700 }}>High-Risk Customers</div>
+                        <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#be123c' }}>
                           {s?.metrics?.total_high_risk_users || data?.users?.filter(u => u.churn_probability >= riskThreshold).length}
                         </div>
                       </div>
                       <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Avg. LTV</div>
-                        <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--primary)' }}>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700 }}>Avg. 1-Yr Value</div>
+                        <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#4338ca' }}>
                           ₹{(data?.users?.reduce((acc, u) => acc + (u.predicted_ltv || u.monetary || 0), 0) / (data?.users?.length || 1)).toFixed(0)}
                         </div>
                       </div>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem', padding: '0.6rem 1rem', background: 'linear-gradient(135deg,rgba(244,63,94,0.06),rgba(245,158,11,0.06))', borderRadius: '0.75rem', border: '1px solid rgba(244,63,94,0.12)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem', padding: '0.55rem 0.9rem', background: 'rgba(190,18,60,0.05)', borderRadius: '8px', borderLeft: '3px solid #be123c' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <Award size={16} style={{ color: '#f43f5e' }} />
-                      <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#f43f5e' }}>Top 50 Users to Save TODAY</span>
-                      <span style={{ fontSize: '0.75rem', color: '#64748b' }}>— ranked by Priority Score (churn × revenue × engagement)</span>
+                      <Award size={16} style={{ color: '#be123c' }} aria-hidden="true" />
+                      <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#be123c' }}>Top 50 Customers to Contact First</span>
+                      <span style={{ fontSize: '0.75rem', color: '#475569' }}>— ranked by risk and money value</span>
                     </div>
                     {segmentFilter && (
                       <button
@@ -83,14 +83,14 @@ export default function UsersTab({ setShapUser, data, s, globalSimResult, export
                     <table className="data-table">
                       <thead>
                         <tr>
-                          <th style={{ width: '12%' }}>User Profile</th>
-                          <th style={{ width: '12%' }}>Persona</th>
-                          <th style={{ width: '10%' }}>Lifecycle</th>
-                          <th style={{ width: '10%' }}>RFM Score</th>
-                          <th style={{ width: '14%' }}>Churn Risk</th>
-                          <th style={{ width: '14%' }}>Predicted LTV</th>
-                          <th style={{ width: '14%' }}>Retention ROI</th>
-                          <th style={{ width: '14%' }}>Priority Score</th>
+                          <th scope="col" style={{ width: '12%' }}>Customer</th>
+                          <th scope="col" style={{ width: '12%' }}>Group</th>
+                          <th scope="col" style={{ width: '10%' }}>Stage</th>
+                          <th scope="col" style={{ width: '10%' }}>Activity</th>
+                          <th scope="col" style={{ width: '14%' }}>Leaving Risk</th>
+                          <th scope="col" style={{ width: '14%' }}>Expected 1-Yr Value</th>
+                          <th scope="col" style={{ width: '14%' }}>Worth Reaching?</th>
+                          <th scope="col" style={{ width: '14%' }}>Priority</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -162,7 +162,7 @@ export default function UsersTab({ setShapUser, data, s, globalSimResult, export
                                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                       <span style={{ fontSize: '0.75rem', fontWeight: 700, color: riskColor }}>
-                                        {u.churn_probability >= criticalThreshold ? 'CRITICAL' : u.churn_probability >= riskThreshold ? 'WARNING' : 'STABLE'}
+                                        {u.churn_probability >= criticalThreshold ? 'Urgent' : u.churn_probability >= riskThreshold ? 'Watch' : 'Healthy'}
                                       </span>
                                       <span style={{ fontWeight: 800, color: riskColor, fontSize: '0.85rem' }}>{(u.churn_probability * 100).toFixed(0)}%</span>
                                     </div>
@@ -175,7 +175,7 @@ export default function UsersTab({ setShapUser, data, s, globalSimResult, export
                                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                       <span style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--text-primary)' }}>{formatCurrency(ltvVal)}</span>
-                                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600 }}>PRED. LTV</span>
+                                      <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>1-Yr Est.</span>
                                     </div>
                                     <div className="ltv-bar-track" style={{ width: '100%', height: 6, background: 'var(--bg-input)' }}>
                                       <div className="ltv-bar-fill" style={{ width: `${ltvPct}%`, backgroundColor: 'var(--primary)', opacity: 0.7 }} />

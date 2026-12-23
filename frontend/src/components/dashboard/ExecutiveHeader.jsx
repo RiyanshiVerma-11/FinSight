@@ -7,7 +7,7 @@ export default function ExecutiveHeader({ totalUsers, s, onExportAll }) {
   const isMod = auc > 0.60 && auc <= 0.75;
   const aucColor = isHigh ? '#047857' : isMod ? '#b45309' : '#be123c';
   const aucBg = isHigh ? 'rgba(5,150,105,0.08)' : isMod ? 'rgba(217,119,6,0.1)' : 'rgba(225,29,72,0.08)';
-  const aucLabel = isHigh ? 'High Confidence' : isMod ? 'Moderate Confidence' : 'Low Confidence';
+  const aucLabel = isHigh ? 'High Accuracy' : isMod ? 'Fair Accuracy' : 'Low Accuracy';
 
   return (
     <header
@@ -29,12 +29,13 @@ export default function ExecutiveHeader({ totalUsers, s, onExportAll }) {
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.7rem', fontSize: '0.82rem', color: '#475569', fontWeight: 500, marginTop: '0.35rem' }}>
           <span style={{ color: '#047857', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600 }}>
             <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: '#059669' }} />
-            Live System Active
+            Live &amp; Ready
           </span>
           <span aria-hidden="true" style={{ color: '#cbd5e1' }}>|</span>
-          <span style={{ color: '#334155', fontVariantNumeric: 'tabular-nums' }}>{`${(totalUsers || 0).toLocaleString()} Profiles Analyzed`}</span>
+          <span style={{ color: '#334155', fontVariantNumeric: 'tabular-nums' }}>{`${(totalUsers || 0).toLocaleString()} Customers Checked`}</span>
           {auc ? (
             <span
+              title={`Technical score (ROC-AUC): ${(auc * 100).toFixed(1)}%`}
               style={{
                 fontSize: '0.74rem',
                 fontWeight: 700,
@@ -44,11 +45,12 @@ export default function ExecutiveHeader({ totalUsers, s, onExportAll }) {
                 borderRadius: '999px',
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '0.3rem'
+                gap: '0.3rem',
+                cursor: 'help'
               }}
             >
               {isHigh ? <ShieldCheck size={13} aria-hidden="true" /> : <AlertTriangle size={13} aria-hidden="true" />}
-              {`${aucLabel} (AUC: ${(auc * 100).toFixed(1)}%)`}
+              {`${aucLabel} (${(auc * 100).toFixed(1)}%)`}
             </span>
           ) : null}
         </div>
@@ -73,7 +75,7 @@ export default function ExecutiveHeader({ totalUsers, s, onExportAll }) {
         }}
       >
         <FileText size={15} aria-hidden="true" />
-        Generate Board Briefing
+        Download PDF Summary
       </button>
     </header>
   );

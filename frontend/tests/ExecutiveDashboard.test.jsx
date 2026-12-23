@@ -109,13 +109,13 @@ describe('ExecutiveDashboard', () => {
   // ── P1/P2 interactive features ────────────────────────────────────────
   it('renders Priority Accounts table and triggers user inspection', () => {
     expect(screen.getByText(/Priority Accounts to Save Today/i)).toBeInTheDocument();
-    const inspectBtn = screen.getAllByRole('button', { name: /Inspect AI/i })[0];
+    const inspectBtn = screen.getAllByRole('button', { name: /^See Why$/i })[0];
     fireEvent.click(inspectBtn);
     expect(onInspectUser).toHaveBeenCalledTimes(1);
   });
 
   it('opens Campaign Drawer without using window.alert', () => {
-    const nudgeBtn = screen.getAllByRole('button', { name: /Draft Nudge/i })[0];
+    const nudgeBtn = screen.getAllByRole('button', { name: /Send Message/i })[0];
     fireEvent.click(nudgeBtn);
     expect(screen.getByRole('complementary', { name: /Campaign Drawer/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Save to Campaign Queue/i })).toBeInTheDocument();

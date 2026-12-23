@@ -334,18 +334,18 @@ export default function ExecutiveDashboard({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.85rem', gap: '0.75rem', flexWrap: 'wrap' }}>
             <div>
               <h2 style={{ margin: 0, fontWeight: 800, fontSize: '1.08rem', color: '#0f172a', letterSpacing: '-0.02em' }}>
-                Intervention Impact Forecast
+                6-Month Forecast (Action vs. No Action)
               </h2>
               <p style={{ margin: '0.15rem 0 0', fontSize: '0.78rem', color: '#596579', fontWeight: 500 }}>
-                Projected 6-month churn rate — baseline vs. intervention
+                Estimated % of customers leaving over the next 6 months
               </p>
             </div>
             <div style={{ display: 'flex', gap: '0.9rem', fontSize: '0.75rem', fontWeight: 700 }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#be123c' }}>
-                <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '2px', background: '#e11d48' }} /> Baseline
+                <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '2px', background: '#e11d48' }} /> If we do nothing
               </span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#047857' }}>
-                <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '2px', background: '#059669' }} /> With FinSight
+                <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '2px', background: '#059669' }} /> With our plan
               </span>
             </div>
           </div>
@@ -377,9 +377,9 @@ export default function ExecutiveDashboard({
         <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '1rem', paddingLeft: '1.25rem', borderLeft: '3px solid #4338ca' }}>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem' }}>
-              <span style={{ fontWeight: 700, fontSize: '0.78rem', color: '#4338ca' }}>Executive Briefing</span>
+              <span style={{ fontWeight: 700, fontSize: '0.78rem', color: '#4338ca' }}>Key Takeaway</span>
               <span style={{ fontSize: '0.72rem', fontWeight: 700, color: driftStatus === 'STABLE' ? '#047857' : '#b45309', background: driftStatus === 'STABLE' ? 'rgba(4,120,87,0.09)' : 'rgba(180,83,9,0.1)', padding: '0.16rem 0.55rem', borderRadius: '999px' }}>
-                {driftStatus === 'STABLE' ? 'Data Reliable' : 'Drift Detected'}
+                {driftStatus === 'STABLE' ? 'Data is fresh' : 'Data shifted'}
               </span>
             </div>
             <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.3, letterSpacing: '-0.02em' }}>
@@ -396,11 +396,11 @@ export default function ExecutiveDashboard({
 
           <dl style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', margin: 0, paddingTop: '0.85rem', borderTop: '1px solid #e2e8f0' }}>
             <div>
-              <dt style={{ fontSize: '0.74rem', color: '#596579', fontWeight: 600 }}>Net Protected Value</dt>
+              <dt style={{ fontSize: '0.74rem', color: '#596579', fontWeight: 600 }}>Net Money Saved</dt>
               <dd style={{ margin: '0.15rem 0 0', fontSize: '1.3rem', fontWeight: 800, color: '#047857', fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(netProtected)}</dd>
             </div>
             <div>
-              <dt style={{ fontSize: '0.74rem', color: '#596579', fontWeight: 600 }}>Est. Campaign ROI</dt>
+              <dt style={{ fontSize: '0.74rem', color: '#596579', fontWeight: 600 }}>Return per ₹1 Spent</dt>
               <dd style={{ margin: '0.15rem 0 0', fontSize: '1.3rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
                 {roiMultiple ? `${roiMultiple}x` : formatMetricPct(s?.metrics?.roc_auc)}
               </dd>
@@ -426,7 +426,7 @@ export default function ExecutiveDashboard({
                 gap: '0.4rem'
               }}
             >
-              <Brain size={15} aria-hidden="true" /> Explore AI Drivers &amp; SHAP
+              <Brain size={15} aria-hidden="true" /> See Why Customers Leave
             </button>
           )}
         </div>
@@ -643,7 +643,7 @@ export default function ExecutiveDashboard({
                 <th scope="col" style={{ padding: '0.55rem 0.6rem', fontWeight: 700 }}>Total Spend</th>
                 <th scope="col" style={{ padding: '0.55rem 0.6rem', fontWeight: 700 }}>Churn Risk</th>
                 <th scope="col" style={{ padding: '0.55rem 0.6rem', fontWeight: 700 }}>Value at Risk</th>
-                <th scope="col" style={{ padding: '0.55rem 0.6rem', fontWeight: 700 }}>Est. Nudge Cost</th>
+                <th scope="col" style={{ padding: '0.55rem 0.6rem', fontWeight: 700 }}>Est. Offer Cost</th>
                 <th scope="col" style={{ padding: '0.55rem 0.6rem', fontWeight: 700, textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
@@ -701,7 +701,7 @@ export default function ExecutiveDashboard({
                             onClick={(e) => { e.stopPropagation(); onInspectUser(u.user_id); }}
                             style={{ background: '#f1f5f9', color: '#0f172a', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.28rem 0.6rem', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', marginRight: '0.4rem' }}
                           >
-                            Inspect AI
+                            See Why
                           </button>
                         )}
                         <button
@@ -709,7 +709,7 @@ export default function ExecutiveDashboard({
                           onClick={(e) => {
                             e.stopPropagation();
                             openDrawer({
-                              title: `Win-Back Nudge — ${segDisplay.label}`,
+                              title: `Win-Back Offer — ${segDisplay.label}`,
                               audience: segDisplay.label,
                               userId: u.user_id,
                               driver: s?.top_drivers?.[0]?.feature || 'recent activity',
@@ -719,7 +719,7 @@ export default function ExecutiveDashboard({
                           }}
                           style={{ background: '#4338ca', color: '#ffffff', border: 'none', borderRadius: '6px', padding: '0.3rem 0.62rem', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.28rem' }}
                         >
-                          <Send size={11} aria-hidden="true" /> Draft Nudge
+                          <Send size={11} aria-hidden="true" /> Send Message
                         </button>
                       </td>
                     </tr>
@@ -817,7 +817,7 @@ export default function ExecutiveDashboard({
           </div>
         ) : (
           <p style={{ margin: 0, fontSize: '0.82rem', color: '#596579' }}>
-            No automated hypotheses generated yet — open the Action Playbook to run hypothesis generation.
+            No suggested ideas yet — open the Action Playbook to generate ideas.
           </p>
         )}
       </section>
@@ -901,13 +901,13 @@ export default function ExecutiveDashboard({
         )}
 
         <div>
-          <h2 style={{ margin: '0 0 0.7rem', fontWeight: 800, fontSize: '1rem', color: '#0f172a' }}>Metric Reference</h2>
+          <h2 style={{ margin: '0 0 0.7rem', fontWeight: 800, fontSize: '1rem', color: '#0f172a' }}>Quick Guide</h2>
           <dl style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', margin: 0, fontSize: '0.8rem', lineHeight: 1.45 }}>
             {[
-              { term: 'Churn Risk', def: 'Probability a customer stops transacting soon.' },
-              { term: 'Revenue at Risk', def: 'Projected loss if flagged customers churn.' },
-              { term: 'Campaign ROI', def: 'Estimated recovery divided by nudge cost.' },
-              { term: 'ROC-AUC', def: 'Model discrimination score (above 75% is strong).' }
+              { term: 'Leaving Risk', def: 'Chance a customer stops using your product soon.' },
+              { term: 'Money at Risk', def: 'Revenue you could lose if those customers leave.' },
+              { term: 'Return per ₹1 Spent', def: 'Money saved divided by the cost of offers sent.' },
+              { term: 'Prediction Accuracy', def: 'How often the tool spots leavers correctly (75%+ is strong).' }
             ].map((g) => (
               <div key={g.term} style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
                 <dt style={{ fontWeight: 700, color: '#0f172a' }}>{g.term}:</dt>
@@ -924,10 +924,10 @@ export default function ExecutiveDashboard({
           <Info size={14} aria-hidden="true" />
           Updated {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
         </span>
-        <span style={{ color: '#047857', fontWeight: 700 }}>
-          ROC-AUC {formatMetricPct(s?.metrics?.roc_auc)} {s?.metrics?.roc_auc === undefined ? '(awaiting model)' : (() => {
+        <span style={{ color: '#047857', fontWeight: 700 }} title="Technical score (ROC-AUC)">
+          {formatMetricPct(s?.metrics?.roc_auc)} accurate {s?.metrics?.roc_auc === undefined ? '(warming up)' : (() => {
             const aucDiff = ((s.metrics.roc_auc / 0.68 - 1) * 100);
-            return aucDiff >= 0 ? `(+${aucDiff.toFixed(1)}% vs baseline)` : `(${aucDiff.toFixed(1)}% vs baseline)`;
+            return aucDiff >= 0 ? `(+${aucDiff.toFixed(1)}% vs basic rules)` : `(${aucDiff.toFixed(1)}% vs basic rules)`;
           })()}
         </span>
         <span>FinSight AI · {APP_VERSION}</span>
@@ -1063,7 +1063,7 @@ export default function ExecutiveDashboard({
             >
               <div style={{ padding: '1.15rem 1.4rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#4338ca' }}>Strategic Evidence</div>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#4338ca' }}>Why We Suggest This</div>
                   <h2 id="hypothesis-modal-title" style={{ margin: '0.1rem 0 0', fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>{selectedHypothesis.title}</h2>
                 </div>
                 <button type="button" onClick={() => setSelectedHypothesis(null)} aria-label="Close hypothesis evidence" style={{ background: '#e2e8f0', border: 'none', color: '#0f172a', cursor: 'pointer', width: 32, height: 32, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={16} /></button>

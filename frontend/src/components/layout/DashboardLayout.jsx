@@ -24,12 +24,12 @@ import { Section } from '../ui/DashboardComponents';
 import InsightBanner from '../ui/InsightBanner';
 
 const NAV_ITEMS = [
-  { id: 'executive', label: 'Summary Report', icon: Award, desc: 'Key metrics & briefing' },
-  { id: 'overview', label: 'Deep Analysis', icon: LayoutDashboard, desc: 'Charts, cohorts & metrics' },
-  { id: 'experiments', label: 'A/B Tests', icon: FlaskConical, desc: 'Hypothesis & experiments' },
-  { id: 'explainability', label: 'Why Did AI Decide This?', icon: Brain, desc: 'SHAP & model logic' },
-  { id: 'simulation', label: 'Action Playbook', icon: Zap, desc: 'Targeted actions & simulation' },
-  { id: 'users', label: 'Customer List', icon: Users, desc: 'Individual customer risk' }
+  { id: 'executive', label: 'Summary Report', icon: Award, desc: 'Key numbers & actions' },
+  { id: 'overview', label: 'Deep Analysis', icon: LayoutDashboard, desc: 'Charts & trends' },
+  { id: 'experiments', label: 'A/B Tests', icon: FlaskConical, desc: 'Ideas to test' },
+  { id: 'explainability', label: 'Why Customers Leave', icon: Brain, desc: 'Top reasons & trust' },
+  { id: 'simulation', label: 'Action Playbook', icon: Zap, desc: 'Offers & what-if tests' },
+  { id: 'users', label: 'Customer List', icon: Users, desc: 'Who to contact first' }
 ];
 
 export default function DashboardLayout({
@@ -222,8 +222,8 @@ export default function DashboardLayout({
             </div>
           )}
           <button className="sidebar-footer-btn" onClick={() => setShowGuide(true)}>
-            <Brain size={16} color="#6366f1" />
-            <span>Intelligence Guide</span>
+            <Brain size={16} color="#4338ca" aria-hidden="true" />
+            <span>Help Guide</span>
           </button>
           <button className="sidebar-footer-btn" onClick={onShowLanding}>
             <Info size={16} color="#64748b" />

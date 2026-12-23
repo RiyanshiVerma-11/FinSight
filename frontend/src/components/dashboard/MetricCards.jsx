@@ -19,12 +19,12 @@ export default function MetricCards({
   const numericChurn = Number(churnPct) || 0;
   const churnTargetGap = (numericChurn - 5.0).toFixed(1);
   const churnBenchmarkText = numericChurn > 5
-    ? `${churnTargetGap} pts above 5% target · Weighted ${revenueWeightedPct}%`
-    : `Within 5% target · Weighted ${revenueWeightedPct}%`;
+    ? `${churnTargetGap} pts above 5% goal · Money-weighted ${revenueWeightedPct}%`
+    : `Within 5% goal · Money-weighted ${revenueWeightedPct}%`;
 
   const recoverySub = roiMultiple
-    ? `${roiMultiple}x est. ROI · Cost ${formatCurrency(nudgeCostTotal)}`
-    : 'Estimated recovery via retention nudges';
+    ? `${roiMultiple}x return per ₹1 spent · Cost ${formatCurrency(nudgeCostTotal)}`
+    : 'Estimated savings if you reach out now';
 
   const items = [
     {
@@ -32,8 +32,8 @@ export default function MetricCards({
       label: 'Total Customers',
       value: totalUsers.toLocaleString(),
       accent: '#4338ca',
-      note: `${domain === 'generic' ? 'Unique' : domain.toUpperCase()} accounts scored by ML`,
-      logic: `We counted ${totalUsers.toLocaleString()} unique customers in your dataset. Each one has been scored for churn risk.`
+      note: `${domain === 'generic' ? 'All' : domain.toUpperCase()} customers checked`,
+      logic: `We checked ${totalUsers.toLocaleString()} unique customers in your data.`
     },
     {
       id: 'risk',
@@ -41,15 +41,15 @@ export default function MetricCards({
       value: `${churnPct}%`,
       accent: '#be123c',
       note: churnBenchmarkText,
-      logic: `Baseline churn risk is ${churnPct}% across all users; revenue-weighted churn risk is ${revenueWeightedPct}%. Target benchmark is under 5%.`
+      logic: `About ${churnPct} out of every 100 customers show signs of leaving soon. Healthy goal is under 5%.`
     },
     {
       id: 'exposure',
       label: 'Revenue You Could Lose',
       value: formatCurrency(revAtRisk),
       accent: '#b45309',
-      note: `${projectionDays}-day forecast without action`,
-      logic: `Calculated by multiplying each at-risk customer's expected spend by their churn probability over a ${projectionDays}-day window.`
+      note: `Next ${projectionDays} days if we do nothing`,
+      logic: `Estimated money you could lose over the next ${projectionDays} days if these customers stop buying.`
     },
     {
       id: 'capture',
@@ -58,12 +58,12 @@ export default function MetricCards({
       accent: '#047857',
       note: recoverySub,
       action: 'simulation',
-      logic: `Estimated recoverable revenue after running targeted retention campaigns on high-risk accounts.`
+      logic: `Estimated money you can protect by sending targeted offers to at-risk customers.`
     },
   ];
 
   return (
-    <section className="open-kpi-strip" aria-label="Key churn metrics">
+    <section className="open-kpi-strip" aria-label="Key numbers">
       {items.map(({ id, label, value, accent, note, action, logic }, i) => (
         <FormulaTooltip
           key={id}

@@ -26,7 +26,7 @@ export default function SimulationTab({ s, segChurn, setGlobalSimResult, fetchLl
               <div style={{ gridColumn: 'span 12' }}>
                 <Section span={12} delay={0} className="tour-hypotheses" initial={false}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                    <h2 style={{ margin: 0 }}><Lightbulb size={20} style={{ color: '#f59e0b' }} /> AI Hypotheses — SHAP Driven</h2>
+                    <h2 style={{ margin: 0 }}><Lightbulb size={20} style={{ color: '#b45309' }} aria-hidden="true" /> Suggested Action Ideas</h2>
                     <button className="btn-outline" onClick={fetchLlmHypotheses} disabled={llmLoading}><Zap size={13} /> {llmLoading ? 'Generating...' : 'AI Generate'}</button>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>

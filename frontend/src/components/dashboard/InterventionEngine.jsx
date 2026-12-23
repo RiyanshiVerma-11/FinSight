@@ -37,15 +37,15 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
            <Zap size={24} style={{ color: '#f59e0b' }} />
         </div>
         <div>
-          <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900, letterSpacing: '-0.02em' }}>Strategic Intervention Engine</h2>
+          <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>Cost &amp; Return Planner</h2>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
              <span style={{
-               fontSize: '0.6rem', fontWeight: 800,
-               background: source === 'llm' ? 'linear-gradient(135deg,#8b5cf6,#6366f1)' : '#f1f5f9',
-               color: source === 'llm' ? '#fff' : '#64748b', padding: '0.15rem 0.5rem', borderRadius: '1rem',
-               border: source === 'llm' ? 'none' : '1px solid #e2e8f0'
-             }}>{source === 'llm' ? 'AI-OPTIMIZED' : 'DATA-DRIVEN'}</span>
-             <span style={{ fontSize: '0.75rem', color: '#596579', fontWeight: 600 }}>• Auto-scaling retention spend based on LTV.</span>
+               fontSize: '0.68rem', fontWeight: 700,
+               background: source === 'llm' ? '#4338ca' : '#f1f5f9',
+               color: source === 'llm' ? '#fff' : '#475569', padding: '0.14rem 0.5rem', borderRadius: '999px',
+               border: source === 'llm' ? 'none' : '1px solid #cbd5e1'
+             }}>{source === 'llm' ? 'AI-Assisted' : 'Auto-Calculated'}</span>
+             <span style={{ fontSize: '0.75rem', color: '#596579', fontWeight: 500 }}>Budget adjusts automatically to customer value.</span>
           </div>
         </div>
         <button className="btn-outline" onClick={fetchInterventions} disabled={loading}
@@ -58,20 +58,20 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
         <table className="intervention-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: '#f8fafc', borderBottom: '1px solid var(--border)' }}>
-              <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Strategic Persona</th>
-              <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Scale</th>
-              <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>
-                <FormulaTooltip formula="Σ(Segment Churn % × Segment LTV × Segment Population)" color="#f59e0b">
+              <th scope="col" style={{ padding: '0.75rem 0.85rem', textAlign: 'left', fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}>Customer Group</th>
+              <th scope="col" style={{ padding: '0.75rem 0.85rem', textAlign: 'left', fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}>Users</th>
+              <th scope="col" style={{ padding: '0.75rem 0.85rem', textAlign: 'left', fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}>
+                <FormulaTooltip formula="Estimated money at risk for this customer group." color="#b45309">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'help' }}>
-                    Business Impact <Info size={12} />
+                    Money at Risk <Info size={12} />
                   </div>
                 </FormulaTooltip>
               </th>
-              <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Recommended Action</th>
-              <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>
-                <FormulaTooltip formula="(LTV / Cost) × (Model Accuracy Multiplier)" color="#10b981">
+              <th scope="col" style={{ padding: '0.75rem 0.85rem', textAlign: 'left', fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}>What to Do</th>
+              <th scope="col" style={{ padding: '0.75rem 0.85rem', textAlign: 'left', fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}>
+                <FormulaTooltip formula="Expected value saved for every ₹1 spent on offers." color="#047857">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'help' }}>
-                    Recovery ROI <Info size={12} />
+                    Expected Return <Info size={12} />
                   </div>
                 </FormulaTooltip>
               </th>
@@ -110,10 +110,10 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
               };
               const problem = dynIntervention?.problem
                 || (segData?.avg_churn > 0.4
-                      ? `Critical churn at ${churnPct}%`
+                      ? `Urgent: ${churnPct}% may leave`
                       : segData?.avg_churn > 0.2
-                        ? `Elevated risk at ${churnPct}%`
-                        : (SEGMENT_PROBLEM_MAP[seg] || `Stable performance at ${churnPct}%`));
+                        ? `Watch: ${churnPct}% may leave`
+                        : (SEGMENT_PROBLEM_MAP[seg] || `Healthy (${churnPct}% risk)`));
               let action = dynIntervention?.action
                 || (isProfitable
                       ? (SEGMENT_ACTION_MAP[seg] || 'Targeted retention campaign')
@@ -150,8 +150,8 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
                        <ShieldAlert size={14} style={{ color: segData?.avg_churn > 0.5 ? '#f43f5e' : '#f59e0b', marginTop: '0.2rem' }} />
                        <div>
                           <div style={{ fontSize: '0.85rem', color: '#1e293b', fontWeight: 700 }}>{problem}</div>
-                          <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600, marginTop: '0.1rem' }}>
-                             Market exposure: ₹{((segData?.avg_churn || 0) * estLtv * (count || 0)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                          <div style={{ fontSize: '0.75rem', color: '#596579', fontWeight: 600, marginTop: '0.1rem' }}>
+                             At risk: ₹{((segData?.avg_churn || 0) * estLtv * (count || 0)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                           </div>
                        </div>
                     </div>
@@ -180,15 +180,15 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
                         marginBottom: '0.4rem'
                       }}>
                         {isProfitable ? <TrendingUp size={12} /> : <CheckCircle2 size={12} />}
-                        {isProfitable ? 'HIGH RECOVERY ROI' : 'LOSS PREVENTION'}
+                        {isProfitable ? 'Worth Acting' : 'Keep Costs Low'}
                       </div>
-                      <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>
+                      <span style={{ fontSize: '0.75rem', color: '#475569', fontWeight: 600 }}>
                         {(() => {
-                          if (!isProfitable) return 'Efficiency: Stabilization Mode';
+                          if (!isProfitable) return 'Low-cost reminders only';
                           const reductionPct = dynIntervention?.expected_churn_reduction || 15;
                           const expectedReturnPerUser = estLtv * (reductionPct / 100);
                           const roiRatio = (cost > 0) ? (expectedReturnPerUser / cost).toFixed(1) : '1.0';
-                          return `Efficiency: ${roiRatio}x ROI`;
+                          return `Est. return: ${roiRatio}x per ₹1`;
                         })()}
                       </span>
                     </div>

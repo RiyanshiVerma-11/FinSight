@@ -12,62 +12,65 @@ export default function ActionPlanSection({
   onNavigate
 }) {
   const friendlySegment = segmentToPersona(prioritySegmentName);
-  const topDriverLabel = formatFeatureName(s?.top_drivers?.[0]?.feature || 'Behavioral Trend');
+  const topDriverLabel = formatFeatureName(s?.top_drivers?.[0]?.feature || 'Activity Drop');
+  const freshLabel = driftStatus === 'STABLE' ? 'Data is fresh' : 'Data shifted — refresh soon';
 
   const steps = [
     {
       num: '1',
-      label: 'Target Group',
+      label: 'Who to Contact',
       accent: '#b45309',
       value: friendlySegment,
-      detail: `${priorityRiskCount} high-risk accounts to reach first.`
+      detail: `${priorityRiskCount} customers need attention first.`
     },
     {
       num: '2',
-      label: 'Primary Signal',
+      label: 'Main Reason',
       accent: '#be123c',
       value: topDriverLabel,
-      detail: `SHAP flags ${s?.top_drivers?.[0]?.direction === 'increases_churn' ? 'risk-increasing shift' : 'activity drop'}.`
+      detail: s?.top_drivers?.[0]?.direction === 'increases_churn'
+        ? 'Higher values mean higher leaving risk.'
+        : 'Drops here warn they may leave.'
     },
     {
       num: '3',
-      label: 'Recoverable Value',
+      label: 'Money You Can Save',
       accent: '#047857',
       value: formatCurrency(potentialSaved),
-      detail: 'Calibrated from LTV and lift probability.'
+      detail: 'Based on customer spend and win-back odds.'
     },
     {
       num: '4',
-      label: 'Recommended Test',
+      label: 'What to Try',
       accent: '#4338ca',
-      value: s?.hypotheses?.[0]?.test || 'Personalized re-engagement offer',
+      value: s?.hypotheses?.[0]?.test || 'Send a personalized offer',
       detail: s?.hypotheses?.[0]?.expected_lift_pct
-        ? `Expected lift: +${s.hypotheses[0].expected_lift_pct}% retention.`
-        : 'Run targeted outreach to top-risk users.',
+        ? `Could keep +${s.hypotheses[0].expected_lift_pct}% more customers.`
+        : 'Start with a small test group.',
       lift: s?.hypotheses?.[0]?.expected_lift_pct
     },
     {
       num: '5',
-      label: 'Confidence',
+      label: 'How Sure Are We?',
       accent: '#6d28d9',
       value: `${confidence}%`,
       detail: confidence >= 75
-        ? `Ready to deploy (Drift: ${driftStatus}).`
+        ? `Safe to launch · ${freshLabel}.`
         : confidence >= 50
-          ? `Run small pilot first (Drift: ${driftStatus}).`
-          : `Add tenure history (Drift: ${driftStatus}).`
+          ? `Test small first · ${freshLabel}.`
+          : `Add more history · ${freshLabel}.`
     }
   ];
 
   return (
     <section className="open-band" aria-labelledby="action-plan-heading">
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.85rem' }}>
         <div>
           <h2 id="action-plan-heading" style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em' }}>
             Your 5-Step Action Plan
           </h2>
-          <p style={{ margin: '0.18rem 0 0', fontSize: '0.78rem', color: '#596579', fontWeight: 500 }}>
-            Prioritized execution sequence from the current model
+          <p style={{ margin: '0.15rem 0 0', fontSize: '0.78rem', color: '#596579', fontWeight: 500 }}>
+            Simple order of what to do first
           </p>
         </div>
 
@@ -88,7 +91,7 @@ export default function ActionPlanSection({
               gap: '0.3rem'
             }}
           >
-            View AI Evidence <ArrowRight size={14} aria-hidden="true" />
+            See Why <ArrowRight size={14} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -100,18 +103,18 @@ export default function ActionPlanSection({
           margin: 0,
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
-          gap: '1.25rem'
+          gap: '1.15rem'
         }}
       >
         {steps.map((step) => (
           <li
             key={step.num}
             style={{
-              paddingLeft: '0.85rem',
+              paddingLeft: '0.8rem',
               borderLeft: `3px solid ${step.accent}`,
               display: 'flex',
               flexDirection: 'column',
-              gap: '0.28rem'
+              gap: '0.26rem'
             }}
           >
             <div style={{ fontSize: '0.74rem', fontWeight: 700, color: step.accent }}>
@@ -138,7 +141,7 @@ export default function ActionPlanSection({
             </p>
             {step.lift && (
               <div style={{ fontSize: '0.74rem', color: '#047857', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                <TrendingUp size={12} aria-hidden="true" /> +{step.lift}% retention
+                <TrendingUp size={12} aria-hidden="true" /> +{step.lift}% kept
               </div>
             )}
           </li>

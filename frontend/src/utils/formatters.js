@@ -58,10 +58,10 @@ export const getSegmentDisplay = (segKey, segStats = null, baseline = 0) => {
     key: segKey,
     label: def.label || segKey || 'Unknown',
     tagline: lowMlRiskMismatch
-      ? 'RFM flag only · current ML churn risk is low'
-      : def.tagline || def.description || 'Behavioral customer segment',
+      ? 'Older flag · current risk is actually low'
+      : def.tagline || def.description || 'Customer group',
     color: def.color || SEGMENT_COLORS[segKey] || '#4f46e5',
-    riskNote: lowMlRiskMismatch ? 'Low ML Risk' : null,
+    riskNote: lowMlRiskMismatch ? 'Low Risk' : null,
   };
 };
 
@@ -101,5 +101,5 @@ export const getROIStatus = (u) => {
   if (isProfitable) {
     return { status: 'Profitable', cost, color: '#10b981', bg: 'rgba(16,185,129,0.1)' };
   }
-  return { status: 'At Risk / Non-Profitable', cost, color: '#f43f5e', bg: 'rgba(244,63,94,0.1)' };
+  return { status: 'Keep Costs Low', cost, color: '#be123c', bg: 'rgba(190,18,60,0.09)' };
 };

@@ -405,7 +405,7 @@ export default function WhatIfSandbox({
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <Sliders size={20} style={{ color: '#8b5cf6' }} />
-          <h2 style={{ margin: 0 }}>What-If Simulation Engine</h2>
+          <h2 style={{ margin: 0 }}>Test What Happens</h2>
         </div>
         <div className="whatif-mode-toggle">
           <button
@@ -435,7 +435,7 @@ export default function WhatIfSandbox({
       {/* Target Segment Selector */}
       <div style={{ marginBottom: '1rem' }}>
         <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.4rem' }}>
-          Target Segment Persona
+          Customer Group
         </label>
         <select 
           value={segment} 
@@ -600,7 +600,7 @@ export default function WhatIfSandbox({
           <motion.div key="manual" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
             <div className="whatif-controls">
               <div className="whatif-control-group">
-                <label>Feature to Modify</label>
+                <label>What to Change</label>
                 <select 
                   value={feature} 
                   onChange={e => {
@@ -636,7 +636,7 @@ export default function WhatIfSandbox({
                 disabled={loading || !segment}
                 style={{ height: 'fit-content', alignSelf: 'flex-end' }}
               >
-                <Play size={16} />{loading ? 'Simulating...' : 'Run Simulation'}
+                <Play size={16} />{loading ? 'Checking...' : 'See Result'}
               </button>
             </div>
           </motion.div>
@@ -681,7 +681,7 @@ export default function WhatIfSandbox({
                 <div className="impact-hero-icon">₹</div>
                 <div className="impact-hero-label">
                   {churnOutcome === 'positive' 
-                    ? 'Predicted Revenue Saved' 
+                    ? 'Estimated Money Saved' 
                     : (churnOutcome === 'negative' ? 'Potential Revenue Loss' : 'No Revenue Impact')}
                 </div>
                 <div className="impact-hero-value">
@@ -813,7 +813,7 @@ export default function WhatIfSandbox({
 
             <div className="whatif-recommendation" style={{ marginTop: '1rem', position: 'relative' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                <strong>Prescriptive Insight:</strong>
+                <strong>What We Recommend:</strong>
                 <span style={{ fontSize: '0.65rem', fontWeight: 800, color: 'var(--primary)', background: 'rgba(99,102,241,0.1)', padding: '0.15rem 0.5rem', borderRadius: '1rem' }}>
                   MODEL EVIDENCE: {(result.feature_importance * 100).toFixed(1)}%
                 </span>

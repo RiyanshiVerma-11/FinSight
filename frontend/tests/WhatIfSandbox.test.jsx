@@ -44,7 +44,7 @@ describe('WhatIfPanel', () => {
   // ── Rendering ───────────────────────────────────────────────────────────
   it('renders the panel heading', () => {
     render(<WhatIfPanel segments={MOCK_SEGMENTS} />);
-    expect(screen.getByText(/What-If Simulation Engine/i)).toBeInTheDocument();
+    expect(screen.getByText(/Test What Happens/i)).toBeInTheDocument();
   });
 
   it('renders Manual and Campaigns mode buttons', () => {
@@ -55,7 +55,7 @@ describe('WhatIfPanel', () => {
 
   it('renders segment selector', () => {
     render(<WhatIfPanel segments={MOCK_SEGMENTS} />);
-    expect(screen.getByText(/Target Segment Persona/i)).toBeInTheDocument();
+    expect(screen.getByText(/Customer Group/i)).toBeInTheDocument();
     // Use regex to find text that might be broken across nodes like "The Fading Star (At Risk)"
     expect(screen.getAllByText(/At Risk/i)[0]).toBeInTheDocument();
     expect(screen.getAllByText(/Loyal/i)[0]).toBeInTheDocument();
@@ -65,7 +65,7 @@ describe('WhatIfPanel', () => {
   it('shows feature selector in Manual mode', async () => {
     render(<WhatIfPanel segments={MOCK_SEGMENTS} />);
     await userEvent.click(screen.getByRole('button', { name: /Manual/i }));
-    expect(screen.getByText(/Feature to Modify/i)).toBeInTheDocument();
+    expect(screen.getByText(/What to Change/i)).toBeInTheDocument();
   });
 
   it('shows delta slider in Manual mode', async () => {
@@ -77,7 +77,7 @@ describe('WhatIfPanel', () => {
   it('Run Simulation button disabled when no segment selected', async () => {
     render(<WhatIfPanel segments={MOCK_SEGMENTS} />);
     await userEvent.click(screen.getByRole('button', { name: /Manual/i }));
-    const btn = screen.getByRole('button', { name: /Run Simulation/i });
+    const btn = screen.getByRole('button', { name: /See Result/i });
     expect(btn).toBeDisabled();
   });
 
@@ -117,23 +117,23 @@ describe('WhatIfPanel', () => {
     await userEvent.selectOptions(select, 'At Risk');
 
     // Click Run
-    const runBtn = screen.getByRole('button', { name: /Run Simulation/i });
+    const runBtn = screen.getByRole('button', { name: /See Result/i });
     await userEvent.click(runBtn);
 
     await waitFor(() => {
-      expect(screen.getByText(/Predicted Revenue Saved/i)).toBeInTheDocument();
+      expect(screen.getByText(/Estimated Money Saved/i)).toBeInTheDocument();
     });
   });
 
-  it('shows Prescriptive Insight section after simulation', async () => {
+  it('shows What We Recommend section after simulation', async () => {
     render(<WhatIfPanel segments={MOCK_SEGMENTS} />);
     await userEvent.click(screen.getByRole('button', { name: /Manual/i }));
     const select = screen.getAllByRole('combobox')[0];
     await userEvent.selectOptions(select, 'At Risk');
-    await userEvent.click(screen.getByRole('button', { name: /Run Simulation/i }));
+    await userEvent.click(screen.getByRole('button', { name: /See Result/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Prescriptive Insight/i)).toBeInTheDocument();
+      expect(screen.getByText(/What We Recommend/i)).toBeInTheDocument();
     });
   });
 
@@ -142,7 +142,7 @@ describe('WhatIfPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: /Manual/i }));
     const select = screen.getAllByRole('combobox')[0];
     await userEvent.selectOptions(select, 'At Risk');
-    await userEvent.click(screen.getByRole('button', { name: /Run Simulation/i }));
+    await userEvent.click(screen.getByRole('button', { name: /See Result/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/Increasing frequency by 20% could reduce churn significantly/i)).toBeInTheDocument();
@@ -155,7 +155,7 @@ describe('WhatIfPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: /Manual/i }));
     const select = screen.getAllByRole('combobox')[0];
     await userEvent.selectOptions(select, 'At Risk');
-    await userEvent.click(screen.getByRole('button', { name: /Run Simulation/i }));
+    await userEvent.click(screen.getByRole('button', { name: /See Result/i }));
 
     await waitFor(() => {
       expect(axios.post).toHaveBeenCalledWith(

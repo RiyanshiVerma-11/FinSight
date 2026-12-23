@@ -48,8 +48,8 @@ export default function OverviewTab({
         <section style={{ gridColumn: 'span 12', padding: '0.75rem 0 1rem', borderBottom: '1px solid #e2e8f0' }} aria-labelledby="overview-hyp-heading">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.75rem' }}>
             <Lightbulb size={18} style={{ color: '#b45309' }} aria-hidden="true" />
-            <h2 id="overview-hyp-heading" style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>Strategic Hypotheses</h2>
-            <span style={{ fontSize: '0.7rem', fontWeight: 700, background: 'rgba(180,83,9,0.1)', color: '#b45309', padding: '0.14rem 0.5rem', borderRadius: '999px' }}>Testable</span>
+            <h2 id="overview-hyp-heading" style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>Suggested Action Ideas</h2>
+            <span style={{ fontSize: '0.7rem', fontWeight: 700, background: 'rgba(180,83,9,0.1)', color: '#b45309', padding: '0.14rem 0.5rem', borderRadius: '999px' }}>Ready to test</span>
           </div>
           <div className="hypotheses-container">
             {(s?.hypotheses || []).map((h, i) => (
@@ -98,29 +98,29 @@ export default function OverviewTab({
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
             <ShieldCheck size={18} style={{ color: '#4338ca' }} aria-hidden="true" />
             <h2 id="audit-heading" style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800, color: '#0f172a' }}>
-              Portfolio Scale &amp; Data Reliability Audit
+              Data &amp; Money Summary
             </h2>
             <span style={{ marginLeft: 'auto', fontSize: '0.72rem', fontWeight: 700, background: 'rgba(4,120,87,0.1)', color: '#047857', padding: '0.16rem 0.55rem', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '0.28rem' }}>
-              <CheckCircle size={12} aria-hidden="true" /> Secure
+              <CheckCircle size={12} aria-hidden="true" /> Checks Passed
             </span>
           </div>
 
           <div className="audit-panel-grid">
             <div className="audit-panel-card">
               <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#475569' }}>
-                {isTax ? 'Total Monitored Income' : 'Total Monitored Volume'}
+                {isTax ? 'Total Income Tracked' : 'Total Payment Volume'}
               </span>
               <span style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
                 {formatCurrency(totalMonitoredWealth)}
               </span>
               <span style={{ fontSize: '0.74rem', color: '#596579' }}>
-                Historical volume for {s?.total_users || users.length} profiles.
+                Past transactions across {s?.total_users || users.length} customers.
               </span>
             </div>
 
             <div className="audit-panel-card">
               <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#475569' }}>
-                Addressable Platform Margin
+                Estimated Fee Revenue
               </span>
               <span style={{ fontSize: '1.45rem', fontWeight: 800, color: '#4338ca', fontVariantNumeric: 'tabular-nums' }}>
                 {formatCurrency(addressableMarginValue)} <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#596579' }}>({marginDisplay})</span>
@@ -130,34 +130,34 @@ export default function OverviewTab({
 
             <div className="audit-panel-card">
               <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#475569' }}>
-                AI Recovery Efficiency
+                Estimated Save Rate
               </span>
               <span style={{ fontSize: '1.45rem', fontWeight: 800, color: '#047857', fontVariantNumeric: 'tabular-nums' }}>
                 {(recoveryEfficiency * 100).toFixed(2)}%
               </span>
               <span style={{ fontSize: '0.74rem', color: '#596579' }}>
-                Scaled by model AUC ({rocAuc.toFixed(4)}).
+                Based on prediction accuracy ({(rocAuc * 100).toFixed(1)}%).
               </span>
             </div>
 
             <div className="audit-panel-card">
               <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#475569' }}>
-                Calibrated Actionable ROI
+                Estimated Money Saved
               </span>
               <span style={{ fontSize: '1.45rem', fontWeight: 800, color: '#b45309', fontVariantNumeric: 'tabular-nums' }}>
                 {formatCurrency(s?.potential_recovery?.value || s?.potential_recovery || 0)}
               </span>
               <span style={{ fontSize: '0.74rem', color: '#596579' }}>
-                Revenue exposure × recovery efficiency.
+                At-risk money × save rate.
               </span>
             </div>
           </div>
 
           <div className="audit-panel-checklist">
             {[
-              { label: 'Target Leakage Shield:', val: 'Verified (pre-split hygiene passed)' },
-              { label: 'Temporal Drift Guard:', val: 'Verified (stable calibration, p > 0.05)' },
-              { label: 'Outlier Bounds Checked:', val: 'Verified (LTV capped at 99th pct)' },
+              { label: 'Clean Data Check:', val: 'Passed (no cheat columns used)' },
+              { label: 'Freshness Check:', val: 'Passed (customer habits look steady)' },
+              { label: 'Unusual Values Check:', val: 'Passed (extreme values capped safely)' },
             ].map((item) => (
               <div key={item.label} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.77rem', color: '#334155' }}>
                 <CheckCircle size={14} color="#047857" aria-hidden="true" />
@@ -171,10 +171,10 @@ export default function OverviewTab({
       {/* Compact 4-Column Session Metrics Strip */}
       <section className="open-kpi-strip" style={{ gridColumn: 'span 12' }} aria-label="Session summary metrics">
         {[
-          { label: 'Total Users', value: s?.total_users?.toLocaleString() || '0', note: `${s?.metrics?.train_size || 0} train / ${s?.metrics?.test_size || 0} test`, color: '#0f172a', icon: Users, logic: 'Count of unique User IDs in the current analytical session.' },
-          { label: 'Revenue-Weighted Risk', value: `${churnPct}%`, note: 'Weighted churn probability', color: '#be123c', icon: AlertTriangle, logic: 'Σ(Churn Prob × Monetary) / Σ(Total Monetary).' },
-          { label: 'Model Accuracy', value: formatMetricPct(s?.metrics?.accuracy), note: `AUC: ${formatMetricPct(s?.metrics?.roc_auc)}`, color: '#0369a1', icon: Target, logic: 'Out-of-sample test set accuracy.' },
-          { label: 'Revenue at Risk', value: formatCurrency(rar?.total || 0), note: `${segChurn?.length || 0} customer groups`, color: '#b45309', icon: DollarSign, logic: 'Σ(Daily Velocity × 90 Days × Churn Prob).' },
+          { label: 'Total Customers', value: s?.total_users?.toLocaleString() || '0', note: 'All unique accounts checked', color: '#0f172a', icon: Users, logic: 'Total unique customers in your uploaded data.' },
+          { label: 'Overall Money Risk', value: `${churnPct}%`, note: 'Weighted by customer spend', color: '#be123c', icon: AlertTriangle, logic: 'Bigger spenders count more toward this leaving-risk score.' },
+          { label: 'Prediction Accuracy', value: formatMetricPct(s?.metrics?.accuracy), note: `Overall quality: ${formatMetricPct(s?.metrics?.roc_auc)}`, color: '#0369a1', icon: Target, logic: 'How often the tool predicted correctly on unseen data.' },
+          { label: 'Money at Risk', value: formatCurrency(rar?.total || 0), note: `${segChurn?.length || 0} customer groups`, color: '#b45309', icon: DollarSign, logic: 'Estimated revenue at risk over the next 90 days.' },
         ].map((kpi, i) => (
           <FormulaTooltip key={kpi.label} formula={kpi.logic} color={kpi.color} align={i === 0 ? 'left' : i === 3 ? 'right' : 'center'}>
             <div className="open-kpi-cell">
@@ -275,11 +275,11 @@ export default function OverviewTab({
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
           <Brain size={19} color="#4338ca" aria-hidden="true" />
           <span style={{ fontSize: '0.82rem', color: '#334155' }}>
-            <strong style={{ color: '#0f172a' }}>New to these metrics?</strong> Open the Intelligence Guide for plain-English definitions of SHAP, drift, and RAR.
+            <strong style={{ color: '#0f172a' }}>New to these numbers?</strong> Open the Help Guide for simple explanations of every chart.
           </span>
         </div>
         <button type="button" className="btn-primary" onClick={() => setShowGuide(true)} style={{ fontSize: '0.78rem', padding: '0.42rem 0.85rem', flexShrink: 0 }}>
-          Open Intelligence Guide
+          Open Help Guide
         </button>
       </div>
     </>

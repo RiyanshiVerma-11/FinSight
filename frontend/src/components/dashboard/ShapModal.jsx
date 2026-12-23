@@ -36,11 +36,11 @@ export default function ShapModal({ userId, onClose }) {
         <motion.div className="modal-content" role="dialog" aria-modal="true" aria-labelledby="shap-modal-title" onClick={e => e.stopPropagation()}
           initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}>
           
-          <button type="button" className="modal-close" aria-label="Close SHAP explainability dialog" onClick={onClose}><X size={20} /></button>
+          <button type="button" className="modal-close" aria-label="Close customer explanation dialog" onClick={onClose}><X size={20} /></button>
           
           <div className="modal-header">
             <Brain size={24} style={{ color: '#6d28d9' }} aria-hidden="true" />
-            <h3 id="shap-modal-title" style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>SHAP Explainability — {userId}</h3>
+            <h3 id="shap-modal-title" style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>Why This Customer May Leave — {userId}</h3>
           </div>
 
           {loading ? (
@@ -76,8 +76,8 @@ export default function ShapModal({ userId, onClose }) {
               </div>
 
               {/* SHAP drivers */}
-              <h4 style={{ margin: '1.25rem 0 0.75rem', color: '#1e293b', fontSize: '0.95rem', fontWeight: 700 }}>
-                Top Churn Drivers for This User
+              <h4 style={{ margin: '1.25rem 0 0.75rem', color: '#0f172a', fontSize: '0.95rem', fontWeight: 700 }}>
+                Main Reasons Behind This Score
               </h4>
               <div className="shap-drivers">
                 {data.top_drivers?.map((d, i) => (

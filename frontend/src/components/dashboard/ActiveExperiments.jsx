@@ -70,16 +70,16 @@ export default function ActiveExperiments({ hypotheses, segments, metrics, onNav
                     <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#6366f1', background: 'rgba(99,102,241,0.1)', padding: '0.3rem 0.75rem', borderRadius: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                       {activeExperiment.driver || 'Behavioral Target'}
                     </span>
-                    <h2 style={{ margin: '1rem 0 0 0', fontSize: '1.75rem', fontWeight: 900, color: 'var(--text-primary)' }}>{activeExperiment.title || 'Experimental Hypothesis'}</h2>
+                    <h2 style={{ margin: '1rem 0 0 0', fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)' }}>{activeExperiment.title || 'Test Idea'}</h2>
                   </div>
                   <button onClick={() => setActiveExperiment(null)} style={{ background: 'rgba(255,255,255,0.05)', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '1.5rem', width: 36, height: 36, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}>&times;</button>
                 </div>
 
                 <div style={{ background: 'var(--bg-input)', padding: '1.5rem', borderRadius: '16px', border: '1px dashed var(--border)', marginBottom: '2rem' }}>
                   <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.75rem', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Beaker size={14} /> The Hypothesis
+                    <Beaker size={14} aria-hidden="true" /> The Idea
                   </div>
-                  <p style={{ margin: 0, fontSize: '1rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{activeExperiment.hypothesis || 'Executing this intervention is expected to alter user behavior.'}</p>
+                  <p style={{ margin: 0, fontSize: '0.96rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{activeExperiment.hypothesis || 'Running this test is expected to keep more customers.'}</p>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '2rem' }}>
@@ -106,7 +106,7 @@ export default function ActiveExperiments({ hypotheses, segments, metrics, onNav
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.95rem', color: 'var(--text-primary)' }}>
                     <div style={{ background: 'rgba(99,102,241,0.1)', color: '#6366f1', padding: '0.5rem', borderRadius: '8px' }}><Zap size={18} /></div>
-                    <div style={{ flex: 1 }}>Intervention Trigger: <strong style={{ color: '#e2e8f0' }}>{activeExperiment.test || activeExperiment.action || 'Deploy automated retention flow'}</strong></div>
+                    <div style={{ flex: 1 }}>What to Run: <strong style={{ color: '#e2e8f0' }}>{activeExperiment.test || activeExperiment.action || 'Send automated offer'}</strong></div>
                   </div>
                 </div>
 
@@ -159,7 +159,7 @@ export default function ActiveExperiments({ hypotheses, segments, metrics, onNav
 
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>Experiment Pipeline</h2>
+          <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>Active &amp; Planned Tests</h2>
           <button
             type="button"
             className="btn-primary"
@@ -236,7 +236,7 @@ export default function ActiveExperiments({ hypotheses, segments, metrics, onNav
       <div style={{ padding: '0.9rem 0 0.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div>
           <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800, color: '#0f172a' }}>Need more statistical confidence?</h3>
-          <p style={{ margin: '0.15rem 0 0', color: '#475569', fontSize: '0.8rem' }}>Simulate interventions before launching an A/B test.</p>
+          <p style={{ margin: '0.15rem 0 0', color: '#475569', fontSize: '0.8rem' }}>Try an offer on paper before sending it to real customers.</p>
         </div>
         <button
           type="button"
