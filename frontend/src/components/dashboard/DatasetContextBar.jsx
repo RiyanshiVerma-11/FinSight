@@ -1,4 +1,3 @@
-import React, { useMemo } from 'react';
 import { Eye } from 'lucide-react';
 
 const DOMAIN_NAMES = {
@@ -22,7 +21,7 @@ export default function DatasetContextBar({ data, onInspect }) {
     ? `${rowCount.toLocaleString()} rows · ${totalCustomers.toLocaleString()} customers`
     : `${totalCustomers.toLocaleString()} customers`;
 
-  const timeSpanLabel = useMemo(() => {
+  const timeSpanLabel = (() => {
     if (profile?.date_range?.label) return profile.date_range.label;
     const days = health?.metrics?.days_of_history;
     if (days && days > 0) {
@@ -30,13 +29,13 @@ export default function DatasetContextBar({ data, onInspect }) {
       return `${days} days (${months} ${months === 1 ? 'month' : 'months'})`;
     }
     return 'Current snapshot';
-  }, [profile?.date_range, health?.metrics?.days_of_history]);
+  })();
 
-  const cleanPct = useMemo(() => {
+  const cleanPct = (() => {
     if (typeof profile?.clean_pct === 'number') return profile.clean_pct.toFixed(1);
     const nullPct = Number(health?.metrics?.null_pct ?? 0);
     return Math.max(0, 100 - nullPct).toFixed(1);
-  }, [profile?.clean_pct, health?.metrics?.null_pct]);
+  })();
 
   const isClean = Number(cleanPct) >= 90;
 
@@ -49,15 +48,15 @@ export default function DatasetContextBar({ data, onInspect }) {
         alignItems: 'center',
         justifyContent: 'space-between',
         flexWrap: 'wrap',
-        gap: '0.75rem 1.5rem',
+        gap: '0.5rem 1rem',
         padding: '0.55rem 0.9rem',
         background: '#f8fafc',
         borderBottom: '1px solid #cbd5e1',
-        fontSize: '0.78rem',
+        fontSize: '0.76rem',
         color: '#334155',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.55rem 1.35rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem 0.85rem' }}>
         <div>
           <span style={{ color: '#596579', fontWeight: 600 }}>Detected Domain: </span>
           <strong style={{ color: '#0f172a', fontWeight: 800 }}>{domainLabel}</strong>
@@ -114,6 +113,7 @@ export default function DatasetContextBar({ data, onInspect }) {
             fontWeight: 700,
             cursor: 'pointer',
             whiteSpace: 'nowrap',
+            marginLeft: 'auto',
           }}
         >
           <Eye size={13} aria-hidden="true" /> Inspect Data

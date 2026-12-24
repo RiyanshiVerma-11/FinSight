@@ -20,13 +20,18 @@
 
   --text-primary: #0f172a;
   --text-secondary: #334155;
-  --text-muted: #596579;       /* WCAG AA >= 5.7:1 on #fff */
+  --text-muted: #596579;
+  /* WCAG AA >= 5.7:1 on #fff */
   --text-on-accent: #ffffff;
 
-  --accent-emerald-text: #047857; /* >= 5.4:1 on #fff */
-  --accent-amber-text: #b45309;   /* >= 5.0:1 on #fff */
-  --accent-rose-text: #be123c;    /* >= 6.3:1 on #fff */
-  --primary-text: #4338ca;        /* >= 7.9:1 on #fff */
+  --accent-emerald-text: #047857;
+  /* >= 5.4:1 on #fff */
+  --accent-amber-text: #b45309;
+  /* >= 5.0:1 on #fff */
+  --accent-rose-text: #be123c;
+  /* >= 6.3:1 on #fff */
+  --primary-text: #4338ca;
+  /* >= 7.9:1 on #fff */
 
   --border: #e2e8f0;
   --border-light: #eef2f6;
@@ -108,7 +113,10 @@ tr[tabindex]:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -393,15 +401,18 @@ tr[tabindex]:focus-visible {
   .open-kpi-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
   .open-kpi-cell:nth-child(2) {
     border-right: none;
     margin-right: 0;
     padding-right: 0;
   }
+
   .open-kpi-cell:nth-child(1),
   .open-kpi-cell:nth-child(2) {
     border-bottom: 1px solid var(--border);
   }
+
   .open-split-3 {
     grid-template-columns: 1fr 1fr;
   }
@@ -411,20 +422,24 @@ tr[tabindex]:focus-visible {
   .open-kpi-strip {
     grid-template-columns: 1fr;
   }
+
   .open-kpi-cell {
     border-right: none;
     margin-right: 0;
     padding-right: 0;
     border-bottom: 1px solid var(--border);
   }
+
   .open-kpi-cell:last-child {
     border-bottom: none;
   }
+
   .open-split-2,
   .open-split-3 {
     grid-template-columns: 1fr;
     gap: 1.5rem;
   }
+
   .content-body {
     padding: 0 1rem 2rem;
   }
@@ -434,6 +449,7 @@ tr[tabindex]:focus-visible {
   .sidebar-app-layout {
     flex-direction: column;
   }
+
   .sidebar-container {
     width: 100%;
     height: auto;
@@ -441,11 +457,13 @@ tr[tabindex]:focus-visible {
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
+
   .top-control-bar {
     position: relative;
     flex-wrap: wrap;
     gap: 0.5rem;
   }
+
   .exec-grid-main {
     grid-template-columns: 1fr !important;
   }
@@ -998,8 +1016,8 @@ h2 {
   .exec-header {
     flex-direction: column !important;
     align-items: flex-start !important;
-    gap: 1.5rem !important;
-    padding: 1.5rem !important;
+    gap: 0.85rem !important;
+    padding: 0.9rem 0 !important;
   }
 
   .exec-header>div:last-child {
@@ -1412,10 +1430,11 @@ h2 {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1.5rem 1.75rem;
-  background: linear-gradient(135deg, #1e1b4b, #4c1d95, #be123c);
-  border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
-  color: #fff;
+  padding: 1.05rem 0 0.85rem;
+  background: var(--bg-body);
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  color: var(--text-primary);
 }
 
 .exec-logo-icon {
@@ -1970,41 +1989,63 @@ h2 {
 
 /* ───────── Landing Page Custom SaaS Design System ───────── */
 @keyframes pulseGlow {
-  0%, 100% {
+
+  0%,
+  100% {
     box-shadow: 0 0 25px rgba(99, 102, 241, 0.15), 0 0 50px rgba(236, 72, 153, 0.08);
   }
+
   50% {
     box-shadow: 0 0 45px rgba(99, 102, 241, 0.3), 0 0 75px rgba(236, 72, 153, 0.2);
   }
 }
 
 @keyframes floatAnimation {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: translateY(0px);
   }
+
   50% {
     transform: translateY(-8px);
   }
 }
 
 @keyframes floatReverseAnimation {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: translateY(0px);
   }
+
   50% {
     transform: translateY(8px);
   }
 }
 
 @keyframes shimmer {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
+  0% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
+
+  100% {
+    background-position: 0% 50%;
+  }
 }
 
 @keyframes radarSweep {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 .landing-navbar {

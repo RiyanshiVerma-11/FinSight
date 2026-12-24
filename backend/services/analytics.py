@@ -98,6 +98,7 @@ class AnalyticsEngine:
         self._feature_columns = []
         self._last_threshold = 0.5
         self._last_rfm = None
+        self._label_window_days = 90
         self._domain = 'retail'
         self._rar_window = 90  # default Revenue-at-Risk projection window (days)
         self._rar_margin = 1.0  # revenue margin factor (1.0 = 100% of velocity is revenue)
@@ -192,11 +193,11 @@ class AnalyticsEngine:
         cv_folds = 3 if len(X) >= 1000 else 2
         cv_strategy = StratifiedKFold(n_splits=cv_folds, shuffle=True, random_state=42)
 
-        # 1. Tune Random Forest - Simplified Grid
+        # 1. Tune Random Forest - Regularize small datasets without hurting larger cohorts
         rf_params = {
             'n_estimators': [200],
-            'max_depth': [10, 20],
-            'min_samples_leaf': [5]
+            'max_depth': [6, 12] if len(X) < 400 else [10, 20],
+            'min_samples_leaf': [5, 10] if len(X) < 400 else [5],
         }
         grid_rf = GridSearchCV(
             RandomForestClassifier(random_state=42, n_jobs=1, class_weight='balanced_subsample'),
@@ -518,8 +519,12 @@ class AnalyticsEngine:
         extra_info = extra_info.loc[:, ~extra_info.columns.duplicated()]
         
         cols_to_drop = [c for c in extra_info.columns if c in rfm_df.columns and c != 'user_id']
-        # Also drop reserved internal names
-        reserved = ['segment', 'cluster', 'r_score', 'f_score', 'm_score', 'rfm_score', 'rfm_raw']
+        # Also drop reserved internal names and window-computed tax diversity signals
+        # (recomputed symmetrically inside _add_engineered_features from past_df only)
+        reserved = [
+            'segment', 'cluster', 'r_score', 'f_score', 'm_score', 'rfm_score', 'rfm_raw',
+            'income_diversity', 'section_count', 'quarters_active',
+        ]
         cols_to_drop.extend([c for c in reserved if c in extra_info.columns and c not in cols_to_drop])
         
         extra_info = extra_info.drop(columns=cols_to_drop)
@@ -1400,6 +1405,18 @@ class AnalyticsEngine:
         recent_cutoff = past_df['timestamp'].min() + timedelta(days=max(int(total_range * 0.7), 1))
         recent_spend = past_df[past_df['timestamp'] >= recent_cutoff].groupby('user_id')['amount'].sum()
         rfm_df['recent_spend_ratio'] = (recent_spend / (rfm_df['monetary'] + 1e-9)).fillna(0)
+
+        # 5. Tax domain diversity signals (computed strictly within observation past_df to avoid future leakage)
+        norm_past_cols = {str(c).lower().replace('_', '').replace(' ', ''): c for c in past_df.columns}
+        ih_col = next((norm_past_cols[k] for k in ('incomehead', 'income_head') if k in norm_past_cols), None)
+        if ih_col:
+            rfm_df['income_diversity'] = past_df.groupby('user_id')[ih_col].nunique().reindex(rfm_df.index).fillna(1).astype(float)
+        sec_col = next((norm_past_cols[k] for k in ('section',) if k in norm_past_cols), None)
+        if sec_col:
+            rfm_df['section_count'] = past_df.groupby('user_id')[sec_col].nunique().reindex(rfm_df.index).fillna(0).astype(float)
+        q_col = next((norm_past_cols[k] for k in ('quarter',) if k in norm_past_cols), None)
+        if q_col:
+            rfm_df['quarters_active'] = past_df.groupby('user_id')[q_col].nunique().reindex(rfm_df.index).fillna(1).astype(float)
         
         if has_user_id_col:
             rfm_df = rfm_df.reset_index()
@@ -1459,6 +1476,7 @@ class AnalyticsEngine:
                 future_days = min(120, max(45, int(total_range * 0.3)))
         
         logger.info(f"📊 Training split: {total_range} day range, using {future_days}-day label window")
+        self._label_window_days = max(30, int(future_days))
         
         cutoff = max_date - timedelta(days=future_days)
 
@@ -1508,7 +1526,9 @@ class AnalyticsEngine:
 
         # ── DYNAMIC FEATURE INJECTION ──
         exclude_cols = set(self.LEAKAGE_COLUMNS) | {
-            'timestamp', 'amount', 'churned', 'description', 'status'
+            'timestamp', 'amount', 'churned', 'description', 'status',
+            # Recomputed strictly from past_df inside _add_engineered_features to prevent future leakage
+            'income_diversity', 'section_count', 'quarters_active',
         }
         custom_numeric_cols = [c for c in past_df.select_dtypes(include=[np.number]).columns 
                               if c not in exclude_cols and not c.endswith('_raw') and not c.endswith('_extra')]
@@ -1760,6 +1780,174 @@ class AnalyticsEngine:
         return result
 
     # ────────────────────────────────────────────
+    #  Shared Counterfactual Feature Recomputation
+    # ────────────────────────────────────────────
+    def _apply_counterfactual_deltas(
+        self,
+        sim_df,
+        baseline_df,
+        target_mask,
+        *,
+        recency_mult=1.0,
+        frequency_mult=1.0,
+        monetary_mult=1.0,
+        failure_mult=1.0,
+        tds_rate_mult=1.0,
+        section_mult=1.0,
+    ):
+        """Apply intervention deltas and symmetrically recompute dependent RFM/log/ratio/trend features."""
+        sim_df = sim_df.copy()
+        mask = np.asarray(target_mask, dtype=bool)
+        if not np.any(mask):
+            return sim_df
+
+        def _scale_col(col_name, mult, min_val=0.0, max_val=None):
+            if col_name not in sim_df.columns or mult == 1.0:
+                return
+            sim_df[col_name] = pd.to_numeric(sim_df[col_name], errors='coerce').fillna(0.0).astype(float)
+            updated = sim_df.loc[mask, col_name] * float(mult)
+            if max_val is not None:
+                updated = updated.clip(lower=min_val, upper=max_val)
+            elif min_val is not None:
+                updated = updated.clip(lower=min_val)
+            sim_df.loc[mask, col_name] = updated
+
+        _scale_col('recency', recency_mult, min_val=0.0)
+        _scale_col('recency_raw', recency_mult, min_val=0.0)
+        _scale_col('frequency', frequency_mult, min_val=1.0)
+        _scale_col('frequency_raw', frequency_mult, min_val=1.0)
+        _scale_col('monetary', monetary_mult, min_val=0.0)
+        _scale_col('monetary_raw', monetary_mult, min_val=0.0)
+        _scale_col('tds_amount', monetary_mult, min_val=0.0)
+        _scale_col('failure_rate', failure_mult, min_val=0.0, max_val=1.0)
+        _scale_col('is_failure', failure_mult, min_val=0.0, max_val=1.0)
+        _scale_col('tds_rate', tds_rate_mult, min_val=0.0)
+        _scale_col('section_count', section_mult, min_val=0.0)
+
+        # Recompute monetary & frequency ratios/velocities
+        if (monetary_mult != 1.0 or frequency_mult != 1.0) and {'monetary', 'frequency'}.issubset(sim_df.columns):
+            mon_vals = pd.to_numeric(sim_df.loc[mask, 'monetary'], errors='coerce').fillna(0.0).astype(float)
+            freq_vals = pd.to_numeric(sim_df.loc[mask, 'frequency'], errors='coerce').fillna(1.0).clip(lower=1.0).astype(float)
+            if 'avg_basket_value' in sim_df.columns:
+                sim_df['avg_basket_value'] = pd.to_numeric(sim_df['avg_basket_value'], errors='coerce').astype(float)
+                sim_df.loc[mask, 'avg_basket_value'] = mon_vals / freq_vals
+            if 'monetary_per_txn' in sim_df.columns:
+                sim_df['monetary_per_txn'] = pd.to_numeric(sim_df['monetary_per_txn'], errors='coerce').astype(float)
+                sim_df.loc[mask, 'monetary_per_txn'] = mon_vals / (freq_vals + 1e-9)
+            if 'monetary_x_frequency' in sim_df.columns:
+                sim_df['monetary_x_frequency'] = pd.to_numeric(sim_df['monetary_x_frequency'], errors='coerce').astype(float)
+                sim_df.loc[mask, 'monetary_x_frequency'] = mon_vals * freq_vals
+
+        if monetary_mult != 1.0 and 'monetary_velocity' in sim_df.columns and 'account_age_days' in sim_df.columns:
+            is_summary = '_is_summary' in sim_df.columns and bool(sim_df['_is_summary'].any())
+            if not is_summary:
+                sim_df['monetary_velocity'] = pd.to_numeric(sim_df['monetary_velocity'], errors='coerce').astype(float)
+                age_vals = pd.to_numeric(sim_df.loc[mask, 'account_age_days'], errors='coerce').fillna(7.0).clip(lower=7.0).astype(float)
+                mon_vals = pd.to_numeric(sim_df.loc[mask, 'monetary'], errors='coerce').fillna(0.0).astype(float)
+                sim_df.loc[mask, 'monetary_velocity'] = (mon_vals / age_vals).clip(lower=0.0)
+
+        if frequency_mult != 1.0 and 'frequency_velocity' in sim_df.columns and 'account_age_days' in sim_df.columns:
+            sim_df['frequency_velocity'] = pd.to_numeric(sim_df['frequency_velocity'], errors='coerce').astype(float)
+            age_vals = pd.to_numeric(sim_df.loc[mask, 'account_age_days'], errors='coerce').fillna(1.0).clip(lower=1.0).astype(float)
+            freq_vals = pd.to_numeric(sim_df.loc[mask, 'frequency'], errors='coerce').fillna(1.0).astype(float)
+            sim_df.loc[mask, 'frequency_velocity'] = freq_vals / age_vals
+
+        if monetary_mult != 1.0 and 'monetary_ratio' in sim_df.columns and 'max_spend' in sim_df.columns:
+            sim_df['monetary_ratio'] = pd.to_numeric(sim_df['monetary_ratio'], errors='coerce').astype(float)
+            mon_vals = pd.to_numeric(sim_df.loc[mask, 'monetary'], errors='coerce').fillna(0.0).astype(float)
+            max_vals = pd.to_numeric(sim_df.loc[mask, 'max_spend'], errors='coerce').fillna(0.0).astype(float)
+            sim_df.loc[mask, 'monetary_ratio'] = mon_vals / (max_vals + 1e-9)
+
+        if frequency_mult != 1.0 and 'ipi_median' in sim_df.columns:
+            sim_df['ipi_median'] = pd.to_numeric(sim_df['ipi_median'], errors='coerce').fillna(0.0).astype(float)
+            pos_ipi = sim_df.loc[mask, 'ipi_median'] > 0
+            if pos_ipi.any():
+                sim_df.loc[mask, 'ipi_median'] = np.where(
+                    pos_ipi,
+                    (sim_df.loc[mask, 'ipi_median'] / max(float(frequency_mult), 0.1)).clip(lower=1.0),
+                    sim_df.loc[mask, 'ipi_median'],
+                )
+
+        # Recompute recency/cadence-dependent features
+        if (recency_mult != 1.0 or frequency_mult != 1.0) and 'recency' in sim_df.columns:
+            rec_vals = pd.to_numeric(sim_df.loc[mask, 'recency'], errors='coerce').fillna(0.0).astype(float)
+            if 'ipi_median' in sim_df.columns:
+                ipi_vals = pd.to_numeric(sim_df.loc[mask, 'ipi_median'], errors='coerce').fillna(0.0).astype(float)
+                if 'recency_deviation' in sim_df.columns:
+                    sim_df['recency_deviation'] = pd.to_numeric(sim_df['recency_deviation'], errors='coerce').astype(float)
+                    sim_df.loc[mask, 'recency_deviation'] = (rec_vals - ipi_vals).clip(lower=0.0)
+                if 'ipi_ratio' in sim_df.columns:
+                    sim_df['ipi_ratio'] = pd.to_numeric(sim_df['ipi_ratio'], errors='coerce').astype(float)
+                    sim_df.loc[mask, 'ipi_ratio'] = rec_vals / (ipi_vals + 1e-9)
+                if 'recency_x_ipi' in sim_df.columns:
+                    sim_df['recency_x_ipi'] = pd.to_numeric(sim_df['recency_x_ipi'], errors='coerce').astype(float)
+                    sim_df.loc[mask, 'recency_x_ipi'] = rec_vals * ipi_vals
+            if recency_mult != 1.0 and 'recency_pct' in sim_df.columns and 'recency' in baseline_df.columns:
+                ref_rec = np.sort(pd.to_numeric(baseline_df['recency'], errors='coerce').dropna().to_numpy())
+                if len(ref_rec) > 0:
+                    sim_df['recency_pct'] = pd.to_numeric(sim_df['recency_pct'], errors='coerce').astype(float)
+                    sim_df.loc[mask, 'recency_pct'] = np.searchsorted(ref_rec, rec_vals.to_numpy(), side='right') / len(ref_rec)
+
+        # Recompute trend and recent spend share signals
+        if 'frequency_trend' in sim_df.columns and (frequency_mult != 1.0 or recency_mult != 1.0):
+            sim_df['frequency_trend'] = pd.to_numeric(sim_df['frequency_trend'], errors='coerce').astype(float)
+            f_boost = float(frequency_mult) if frequency_mult != 1.0 else (1.0 / max(float(recency_mult), 0.25)) ** 0.5
+            sim_df.loc[mask, 'frequency_trend'] = (sim_df.loc[mask, 'frequency_trend'] * f_boost).clip(lower=0.0)
+
+        if 'monetary_trend' in sim_df.columns and (monetary_mult != 1.0 or recency_mult != 1.0):
+            sim_df['monetary_trend'] = pd.to_numeric(sim_df['monetary_trend'], errors='coerce').astype(float)
+            m_boost = float(monetary_mult) if monetary_mult != 1.0 else (1.0 / max(float(recency_mult), 0.25)) ** 0.5
+            sim_df.loc[mask, 'monetary_trend'] = (sim_df.loc[mask, 'monetary_trend'] * m_boost).clip(lower=0.0)
+
+        if 'recent_spend_ratio' in sim_df.columns and (recency_mult < 1.0 or monetary_mult > 1.0):
+            sim_df['recent_spend_ratio'] = pd.to_numeric(sim_df['recent_spend_ratio'], errors='coerce').fillna(0.0).astype(float)
+            med_ratio = float(pd.to_numeric(baseline_df['recent_spend_ratio'], errors='coerce').median() or 0.3) if 'recent_spend_ratio' in baseline_df.columns else 0.3
+            target_floor = min(1.0, max(0.2, med_ratio * (1.5 - float(recency_mult)) * float(monetary_mult)))
+            sim_df.loc[mask, 'recent_spend_ratio'] = np.maximum(sim_df.loc[mask, 'recent_spend_ratio'], target_floor).clip(0.0, 1.0)
+
+        # Recompute quantile RFM scores relative to baseline population
+        score_updates = []
+        if recency_mult != 1.0 and 'r_score' in sim_df.columns and 'recency' in baseline_df.columns:
+            ref_rec = pd.to_numeric(baseline_df['recency'], errors='coerce').dropna().to_numpy()
+            if len(ref_rec) >= 5:
+                edges = np.quantile(ref_rec, [0.2, 0.4, 0.6, 0.8])
+                vals = pd.to_numeric(sim_df.loc[mask, 'recency'], errors='coerce').fillna(0.0).to_numpy()
+                sim_df['r_score'] = pd.to_numeric(sim_df['r_score'], errors='coerce').astype(float)
+                sim_df.loc[mask, 'r_score'] = (5 - np.digitize(vals, edges, right=True)).astype(float)
+                score_updates.append('r_score')
+        if frequency_mult != 1.0 and 'f_score' in sim_df.columns and 'frequency' in baseline_df.columns:
+            ref_freq = pd.to_numeric(baseline_df['frequency'], errors='coerce').dropna().to_numpy()
+            if len(ref_freq) >= 5:
+                edges = np.quantile(ref_freq, [0.2, 0.4, 0.6, 0.8])
+                vals = pd.to_numeric(sim_df.loc[mask, 'frequency'], errors='coerce').fillna(1.0).to_numpy()
+                sim_df['f_score'] = pd.to_numeric(sim_df['f_score'], errors='coerce').astype(float)
+                sim_df.loc[mask, 'f_score'] = (1 + np.digitize(vals, edges, right=False)).clip(1, 5).astype(float)
+                score_updates.append('f_score')
+        if monetary_mult != 1.0 and 'm_score' in sim_df.columns and 'monetary' in baseline_df.columns:
+            ref_mon = pd.to_numeric(baseline_df['monetary'], errors='coerce').dropna().to_numpy()
+            if len(ref_mon) >= 5:
+                edges = np.quantile(ref_mon, [0.2, 0.4, 0.6, 0.8])
+                vals = pd.to_numeric(sim_df.loc[mask, 'monetary'], errors='coerce').fillna(0.0).to_numpy()
+                sim_df['m_score'] = pd.to_numeric(sim_df['m_score'], errors='coerce').astype(float)
+                sim_df.loc[mask, 'm_score'] = (1 + np.digitize(vals, edges, right=False)).clip(1, 5).astype(float)
+                score_updates.append('m_score')
+        if score_updates and 'rfm_score' in sim_df.columns and {'r_score', 'f_score', 'm_score'}.issubset(sim_df.columns):
+            sim_df['rfm_score'] = pd.to_numeric(sim_df['rfm_score'], errors='coerce').astype(float)
+            sim_df.loc[mask, 'rfm_score'] = (
+                sim_df.loc[mask, 'r_score'] + sim_df.loc[mask, 'f_score'] + sim_df.loc[mask, 'm_score']
+            )
+
+        # Recompute log transforms
+        for base_col in ('monetary', 'frequency', 'avg_basket_value', 'monetary_velocity', 'max_spend'):
+            log_col = f'log_{base_col}'
+            if log_col in sim_df.columns and base_col in sim_df.columns:
+                sim_df[log_col] = pd.to_numeric(sim_df[log_col], errors='coerce').astype(float)
+                base_vals = pd.to_numeric(sim_df.loc[mask, base_col], errors='coerce').fillna(0.0).clip(lower=0.0)
+                sim_df.loc[mask, log_col] = np.log1p(base_vals)
+
+        return sim_df
+
+    # ────────────────────────────────────────────
     #  What-If Counterfactual Simulation
     # ────────────────────────────────────────────
     def simulate_whatif(self, rfm_df, segment, feature, delta_pct):
@@ -1795,28 +1983,28 @@ class AnalyticsEngine:
         original_churn = float(seg_data['churn_probability'].mean())
         original_revenue_risk = float(seg_data['revenue_at_risk'].sum()) if 'revenue_at_risk' in seg_data.columns else 0.0
 
-        # Apply counterfactual
-        sim_data = seg_data.copy()
         # Robust case-insensitive feature mapping
         raw_features = self._feature_columns or (
             list(self.best_model.feature_names_in_) if hasattr(self.best_model, 'feature_names_in_')
             else [f.lower().replace(' ', '_') for f in self._feature_names]
         )
-        
-        # ── Fix: Multiple Column Modification ──
-        # In summary datasets (like Bank Churn), the feature might exist as both 'frequency' 
-        # (calculated by RFM) and 'frequency_raw' (from the original data).
-        # We must modify ALL variants that the model was trained on.
-        target_cols = [c for c in sim_data.columns if c.lower() == feature_key or c.lower().startswith(f"{feature_key}_")]
-        
+
+        target_cols = [c for c in seg_data.columns if c.lower() == feature_key or c.lower().startswith(f"{feature_key}_")]
         if not target_cols:
             return {'error': f'Feature {feature_key} not found in model features.'}
-            
+
         multiplier = 1 + (delta_pct / 100.0)
-        for col in target_cols:
-            if np.issubdtype(sim_data[col].dtype, np.integer):
-                sim_data[col] = sim_data[col].astype(float)
-            sim_data[col] = sim_data[col] * multiplier
+        delta_kwargs = {
+            'recency_mult': multiplier if feature_key == 'recency' else 1.0,
+            'frequency_mult': multiplier if feature_key == 'frequency' else 1.0,
+            'monetary_mult': multiplier if feature_key == 'monetary' else 1.0,
+            'failure_mult': multiplier if feature_key == 'failure_rate' else 1.0,
+            'tds_rate_mult': multiplier if feature_key == 'tds_rate' else 1.0,
+            'section_mult': multiplier if feature_key == 'section_count' else 1.0,
+        }
+        sim_data = self._apply_counterfactual_deltas(
+            seg_data, rfm_df, np.ones(len(seg_data), dtype=bool), **delta_kwargs
+        )
         
         # Use exact feature names model expects
         sim_features = sim_data.reindex(columns=raw_features, fill_value=0).fillna(0)
@@ -2887,69 +3075,79 @@ class AnalyticsEngine:
         return user_agg.reset_index()[['user_id', 'lifecycle', 'first_seen', 'tenure']]
 
     # ────────────────────────────────────────────
-    #  8. Churn Forecast (Data-Driven Exponential Smoothing)
+    #  8. Churn Forecast (Counterfactual Survival Curve)
     # ────────────────────────────────────────────
     def compute_churn_forecast(self, rfm_df, cohort_data, metrics, n_months=6):
-        """6-month churn forecast mathematically grounded in each user's individual survival probability."""
+        """6-month churn forecast grounded in addressable value-at-risk counterfactuals and cohort retention."""
         import calendar
         import os
         now = datetime.now()
         forecast = []
         
-        p = rfm_df['churn_probability'].to_numpy()
-        monetary = rfm_df['monetary'].to_numpy()
-        total_monetary = monetary.sum()
+        p = pd.to_numeric(rfm_df['churn_probability'], errors='coerce').fillna(0.0).to_numpy()
+        monetary = pd.to_numeric(rfm_df['monetary'], errors='coerce').fillna(0.0).to_numpy()
+        total_monetary = float(monetary.sum())
         
         if total_monetary == 0 or len(rfm_df) == 0:
             return forecast
             
-        # 1. Compute cohort-based survival floor
+        # 1. Compute cohort-based survival floor (supports list 'retention' from build_cohort_matrix)
         cohort_floor = 0.0
         if cohort_data:
             try:
                 retention_values = []
                 for row in cohort_data:
-                    if isinstance(row, dict):
+                    if not isinstance(row, dict):
+                        continue
+                    ret_val = row.get('retention')
+                    if isinstance(ret_val, (list, tuple)):
+                        for v in ret_val[1:]:
+                            fv = float(v)
+                            if fv > 0:
+                                retention_values.append(fv / 100.0 if fv > 1.0 else fv)
+                    else:
                         for k, v in row.items():
-                            if k.startswith('Month') or k == 'retention' or k == 'retention_rate':
-                                try:
-                                    val = float(v)
-                                    retention_values.append(val / 100.0 if val > 1.0 else val)
-                                except: pass
+                            if k.startswith('Month') or k in ('retention', 'retention_rate'):
+                                if isinstance(v, (int, float, np.number)):
+                                    fv = float(v)
+                                    if fv > 0:
+                                        retention_values.append(fv / 100.0 if fv > 1.0 else fv)
                 if retention_values:
-                    cohort_floor = min(0.9, max(0.1, float(np.mean(retention_values))))
+                    cohort_floor = min(0.50, max(0.05, float(np.mean(retention_values))))
             except Exception as e:
                 logger.warning(f"Error computing cohort survival floor: {e}")
                 
-        # 2. Benchmark adoption fraction
-        adoption_benchmark = float(os.environ.get('RETENTION_ADOPTION_DEFAULT', '0.6'))
-        if 'RETENTION_ADOPTION_DEFAULT' not in os.environ:
-            logger.warning("WARNING: using literature benchmark 0.6")
-            
-        # 3. Simulate counterfactual optimized path for top quartile (at-risk) users
-        sim_df = rfm_df.copy()
-        top_quartile_cutoff = rfm_df['churn_probability'].quantile(0.75)
-        top_quartile_indices = rfm_df[rfm_df['churn_probability'] >= top_quartile_cutoff].index
-        
-        rng = np.random.default_rng(42)
-        n_adopt = int(len(top_quartile_indices) * adoption_benchmark)
-        if n_adopt > 0:
-            adopted_indices = rng.choice(top_quartile_indices, n_adopt, replace=False)
-            
-            # Apply top-3 hypothesis deltas: Recency -25%, Frequency +20%, Monetary +15%
-            if 'recency' in sim_df.columns:
-                sim_df['recency'] = sim_df['recency'].astype(float)
-                sim_df.loc[adopted_indices, 'recency'] *= 0.75
-            if 'frequency' in sim_df.columns:
-                sim_df['frequency'] = sim_df['frequency'].astype(float)
-                sim_df.loc[adopted_indices, 'frequency'] *= 1.20
-            if 'monetary' in sim_df.columns:
-                sim_df['monetary'] = sim_df['monetary'].astype(float)
-                sim_df.loc[adopted_indices, 'monetary'] *= 1.15
+        # 2. Target the addressable risk cohort aligned with get_potential_recovery(), prioritized by revenue at risk
+        adoption_benchmark = float(os.environ.get('RETENTION_ADOPTION_DEFAULT', '0.70'))
+        risk_threshold = float(getattr(self, '_last_threshold', 0.5))
+        max_prob = float(np.max(p)) if len(p) else 0.0
+        target_threshold = risk_threshold * 0.7 if max_prob >= risk_threshold else float(rfm_df['churn_probability'].quantile(0.75))
+
+        addressable_df = rfm_df[rfm_df['churn_probability'] >= target_threshold]
+        if addressable_df.empty:
+            addressable_df = rfm_df
+        if 'revenue_at_risk' in addressable_df.columns:
+            ranked_addressable = addressable_df.sort_values('revenue_at_risk', ascending=False)
         else:
-            adopted_indices = []
-                
-        # Extract features for prediction
+            ranked_addressable = addressable_df.assign(
+                _exposure=addressable_df['churn_probability'] * addressable_df['monetary']
+            ).sort_values('_exposure', ascending=False)
+
+        n_adopt = max(1, int(round(len(ranked_addressable) * adoption_benchmark))) if len(ranked_addressable) > 0 else 0
+        adopted_indices = ranked_addressable.index[:n_adopt]
+        adopt_mask = rfm_df.index.isin(adopted_indices)
+
+        # 3. Simulate counterfactual behavioral lift with full derived-feature recomputation
+        sim_df = self._apply_counterfactual_deltas(
+            rfm_df,
+            rfm_df,
+            adopt_mask,
+            recency_mult=0.55,
+            frequency_mult=1.40,
+            monetary_mult=1.20,
+            section_mult=1.25 if getattr(self, '_domain', '') == 'tax' else 1.0,
+        )
+
         feature_columns = self._feature_columns or [f.lower().replace(' ', '_') for f in self._feature_names]
         if feature_columns:
             for col in feature_columns:
@@ -2960,33 +3158,28 @@ class AnalyticsEngine:
             with self.model_lock:
                 if self.best_model is not None and self._is_fitted(self.best_model):
                     opt_raw_probs = self.best_model.predict_proba(sim_features)
-                    opt_probs = np.array(opt_raw_probs)[:, 1]
+                    opt_probs = np.array(opt_raw_probs)[:, 1].astype(float)
                 else:
                     opt_probs = p.copy()
         else:
             opt_probs = p.copy()
-            
-        # Apply the explicit playbook adoption relative risk reduction (calibrated 40% churn risk drop)
-        # for all adopted at-risk users who receive the FinSight playbooks
-        if len(adopted_indices) > 0:
-            for idx in adopted_indices:
-                pos = rfm_df.index.get_loc(idx)
-                opt_probs[pos] *= 0.60
-            
-        # 4. Propagate survival monthly
+
+        # Keep non-adopted accounts strictly at baseline probability, and ensure adopted accounts
+        # don't worsen due to local tree threshold noise on counterfactual updates.
+        opt_probs = np.where(adopt_mask, np.minimum(opt_probs, p), p)
+
+        # 4. Calibrate survival propagation to the model's actual training label horizon
+        horizon_months = max(1.0, float(getattr(self, '_label_window_days', 90)) / 30.0)
         for i in range(1, n_months + 1):
             month_idx = ((now.month - 1 + i) % 12) + 1
             month_label = calendar.month_abbr[month_idx]
             
-            # Survival propagation: S_i = (1 - p)^(i/3) with cohort starting floor
-            S_baseline = np.clip((1.0 - p) ** (i / 3.0), cohort_floor, 1.0)
-            S_opt = np.clip((1.0 - opt_probs) ** (i / 3.0), cohort_floor, 1.0)
+            S_baseline = np.clip((1.0 - p) ** (i / horizon_months), cohort_floor, 1.0)
+            S_opt = np.clip((1.0 - opt_probs) ** (i / horizon_months), cohort_floor, 1.0)
             
-            # Churn probability is 1 - S_i
             baseline_churn = 1.0 - S_baseline
             opt_churn = 1.0 - S_opt
             
-            # Monetary-weighted risk percentage
             baseline_pct = float(np.sum(baseline_churn * monetary) / max(total_monetary, 1.0)) * 100.0
             optimized_pct = float(np.sum(opt_churn * monetary) / max(total_monetary, 1.0)) * 100.0
             saved_pct = max(0.0, baseline_pct - optimized_pct)

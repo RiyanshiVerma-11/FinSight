@@ -98,15 +98,15 @@ export default function ActiveExperiments({ hypotheses, segments, metrics, onNav
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '16px', border: '1px solid var(--border)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.95rem', color: 'var(--text-primary)' }}>
                     <div style={{ background: 'rgba(16,185,129,0.1)', color: '#10b981', padding: '0.5rem', borderRadius: '8px' }}><Users size={18} /></div>
-                    <div style={{ flex: 1 }}>Target Audience: <strong style={{ color: '#e2e8f0' }}>{m.testGroupSize} High-Risk Users</strong></div>
+                    <div style={{ flex: 1 }}>Target Audience: <strong style={{ color: '#0f172a' }}>{m.testGroupSize} High-Risk Users</strong></div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.95rem', color: 'var(--text-primary)' }}>
                     <div style={{ background: 'rgba(245,158,11,0.1)', color: '#f59e0b', padding: '0.5rem', borderRadius: '8px' }}><Clock size={18} /></div>
-                    <div style={{ flex: 1 }}>Minimum Duration: <strong style={{ color: '#e2e8f0' }}>{m.duration} Days</strong></div>
+                    <div style={{ flex: 1 }}>Minimum Duration: <strong style={{ color: '#0f172a' }}>{m.duration} Days</strong></div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.95rem', color: 'var(--text-primary)' }}>
                     <div style={{ background: 'rgba(99,102,241,0.1)', color: '#6366f1', padding: '0.5rem', borderRadius: '8px' }}><Zap size={18} /></div>
-                    <div style={{ flex: 1 }}>What to Run: <strong style={{ color: '#e2e8f0' }}>{activeExperiment.test || activeExperiment.action || 'Send automated offer'}</strong></div>
+                    <div style={{ flex: 1 }}>What to Run: <strong style={{ color: '#0f172a' }}>{activeExperiment.test || activeExperiment.action || 'Send automated offer'}</strong></div>
                   </div>
                 </div>
 

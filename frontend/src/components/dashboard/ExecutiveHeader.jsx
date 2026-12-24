@@ -1,4 +1,3 @@
-import React from 'react';
 import { ShieldCheck, AlertTriangle, FileText } from 'lucide-react';
 
 export default function ExecutiveHeader({ totalUsers, s, onExportAll }) {
@@ -13,12 +12,15 @@ export default function ExecutiveHeader({ totalUsers, s, onExportAll }) {
     <header
       className="exec-header"
       style={{
-        padding: '0.85rem 0 0.75rem',
+        padding: '1.05rem 0 0.85rem',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
         gap: '0.75rem',
         flexWrap: 'wrap',
+        background: '#ffffff',
+        color: '#0f172a',
+        borderRadius: 0,
         borderBottom: '1px solid #e2e8f0'
       }}
     >
@@ -26,13 +28,23 @@ export default function ExecutiveHeader({ totalUsers, s, onExportAll }) {
         <h1 style={{ fontSize: '1.6rem', fontWeight: 800, letterSpacing: '-0.03em', margin: 0, color: '#0f172a', lineHeight: 1.2 }}>
           Executive Intelligence Dashboard
         </h1>
-        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.7rem', fontSize: '0.82rem', color: '#475569', fontWeight: 500, marginTop: '0.35rem' }}>
-          <span style={{ color: '#047857', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600 }}>
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.65rem', fontSize: '0.82rem', color: '#475569', fontWeight: 500, marginTop: '0.45rem' }}>
+          <span style={{
+            color: '#047857',
+            background: 'rgba(5,150,105,0.08)',
+            padding: '0.16rem 0.6rem',
+            borderRadius: '999px',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.35rem',
+            fontSize: '0.76rem',
+            fontWeight: 700
+          }}>
             <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: '#059669' }} />
             Live &amp; Ready
           </span>
           <span aria-hidden="true" style={{ color: '#cbd5e1' }}>|</span>
-          <span style={{ color: '#334155', fontVariantNumeric: 'tabular-nums' }}>{`${(totalUsers || 0).toLocaleString()} Customers Checked`}</span>
+          <span style={{ color: '#334155', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{`${(totalUsers || 0).toLocaleString()} Customers Checked`}</span>
           {auc ? (
             <span
               title={`Technical score (ROC-AUC): ${(auc * 100).toFixed(1)}%`}

@@ -332,3 +332,115 @@ def test_fallback_interventions_incentive_floor():
     assert "₹50 cashback" in interventions[0]['action']
 
 
+def test_tax_no_future_leakage_in_training_data():
+    """Verify income_diversity, section_count, and quarters_active are computed strictly inside past_df."""
+    from routers.v1.datasets import _prepare_data_df
+
+    rows = []
+    # 12 users with identical single-head, single-section, single-quarter activity in the past window
+    for i in range(12):
+        uid = f"TAX_U{i:02d}"
+        rows.append({
+            "user_id": uid,
+            "pan": f"ABCDE{i:04d}F",
+            "fy": "2024-25",
+            "income_head": "SALARY",
+            "deductor_name": "Acme Corp",
+            "deductor_tan": "DELI12345A",
+            "gross_amount_inr": 100000.0,
+            "tds_amount_inr": 10000.0,
+            "section": "192",
+            "quarter": "Q1",
+            "date_of_credit": "2024-04-15",
+        })
+        rows.append({
+            "user_id": uid,
+            "pan": f"ABCDE{i:04d}F",
+            "fy": "2024-25",
+            "income_head": "SALARY",
+            "deductor_name": "Acme Corp",
+            "deductor_tan": "DELI12345A",
+            "gross_amount_inr": 100000.0,
+            "tds_amount_inr": 10000.0,
+            "section": "192",
+            "quarter": "Q1",
+            "date_of_credit": "2024-06-15",
+        })
+        # Half of users receive diverse credits ONLY in the future window (Q4 / 2025)
+        if i % 2 == 0:
+            rows.append({
+                "user_id": uid,
+                "pan": f"ABCDE{i:04d}F",
+                "fy": "2024-25",
+                "income_head": "FD_INTEREST",
+                "deductor_name": "ICICI Bank",
+                "deductor_tan": "MUMR99999B",
+                "gross_amount_inr": 50000.0,
+                "tds_amount_inr": 5000.0,
+                "section": "194A",
+                "quarter": "Q4",
+                "date_of_credit": "2025-02-15",
+            })
+
+    prepared = _prepare_data_df(pd.DataFrame(rows))
+    eng = AnalyticsEngine()
+    eng._domain = "tax"
+    X, y, _ = eng._prepare_training_data(prepared)
+
+    assert not X.empty
+    assert set(y.unique()) == {0, 1}
+    # All users must show 1.0 in past_df despite even users having extra future diversity
+    assert (X["income_diversity"] == 1.0).all()
+    assert (X["section_count"] == 1.0).all()
+    assert (X["quarters_active"] == 1.0).all()
+
+
+def test_counterfactual_recomputes_derived_features_and_forecast_cohort_floor():
+    """Verify _apply_counterfactual_deltas updates derived features and compute_churn_forecast handles cohort lists."""
+    rng = np.random.default_rng(7)
+    rows = []
+    base = pd.Timestamp("2025-01-01")
+    for uid in range(1, 61):
+        is_loyal = uid % 3 != 0
+        n_tx = 10 if is_loyal else 3
+        for k in range(n_tx):
+            day_offset = int(rng.integers(0, 350)) if is_loyal else int(rng.integers(0, 180))
+            rows.append({
+                "user_id": f"U{uid:03d}",
+                "timestamp": base + pd.Timedelta(days=day_offset),
+                "amount": float(rng.uniform(500, 3000)),
+                "description": "MerchantA",
+            })
+    df = pd.DataFrame(rows)
+
+    eng = AnalyticsEngine()
+    rfm, _ = eng.calculate_rfm(df)
+    rfm, _, metrics, _ = eng.predict_churn(df, rfm)
+    cohort_data = eng.build_cohort_matrix(df)
+
+    rfm_with_eng = eng._add_engineered_features(df, rfm, is_training=False)
+    mask = np.zeros(len(rfm_with_eng), dtype=bool)
+    mask[:10] = True
+    sim = eng._apply_counterfactual_deltas(
+        rfm_with_eng,
+        rfm_with_eng,
+        mask,
+        recency_mult=0.5,
+        frequency_mult=1.5,
+        monetary_mult=1.25,
+    )
+
+    np.testing.assert_allclose(sim.loc[mask, "log_frequency"], np.log1p(sim.loc[mask, "frequency"]))
+    np.testing.assert_allclose(sim.loc[mask, "log_monetary"], np.log1p(sim.loc[mask, "monetary"]))
+    np.testing.assert_allclose(
+        sim.loc[mask, "monetary_x_frequency"],
+        sim.loc[mask, "monetary"] * sim.loc[mask, "frequency"],
+    )
+
+    forecast = eng.compute_churn_forecast(rfm, cohort_data, metrics, n_months=6)
+    assert len(forecast) == 6
+    for row in forecast:
+        assert row["baseline"] >= row["risk"] >= 0.0
+        assert row["saved"] >= 0.0
+
+
