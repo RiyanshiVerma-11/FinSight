@@ -133,4 +133,9 @@ describe('ExecutiveDashboard', () => {
     expect(screen.getByText(/Detected Domain:/i)).toBeInTheDocument();
     expect(screen.getByText(/Data Quality:/i)).toBeInTheDocument();
   });
+
+  it('uses model ROC-AUC rather than data_health score in Action Plan step 5', () => {
+    expect(screen.getByText(/How Sure Are We\?/i)).toBeInTheDocument();
+    expect(screen.getByText('87%')).toBeInTheDocument();
+  });
 });

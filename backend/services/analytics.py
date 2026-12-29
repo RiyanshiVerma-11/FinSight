@@ -1146,10 +1146,16 @@ class AnalyticsEngine:
         # ── Data-Driven Driver Naming (No Hardcoded Injection) ──
         fintech_drivers = self._map_to_fintech_drivers(drivers, shap_data)
 
-        # 8. Cache explainer for per-user SHAP
+        # 8. Cache explainer for per-user SHAP (use strongest tree base estimator if Stacking won)
         if HAS_SHAP:
             try:
-                self._explainer = shap.TreeExplainer(self._raw_model)
+                explainer_target = self._raw_model
+                if isinstance(explainer_target, StackingClassifier) and getattr(explainer_target, 'estimators_', None):
+                    explainer_target = next(
+                        (est for est in explainer_target.estimators_ if hasattr(est, 'tree_') or hasattr(est, 'estimators_') or hasattr(est, 'get_booster')),
+                        explainer_target,
+                    )
+                self._explainer = shap.TreeExplainer(explainer_target)
             except Exception:
                 self._explainer = None
 

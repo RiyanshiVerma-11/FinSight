@@ -160,4 +160,19 @@ describe('InterventionEngine', () => {
     expect(screen.getAllByText(/^Running$/i)).toHaveLength(2);
     expect(screen.getByRole('status')).toHaveTextContent(/Exp Two/i);
   });
+
+  it('computes A/B Test revenue protection from real dataset RAR instead of hardcoded ₹1,200 LTV', () => {
+    render(
+      <ActiveExperiments
+        hypotheses={[{ title: 'High Impact Tax Test', driver: 'Recency', hypothesis: 'Saves 10.0%', expected_lift_pct: 10 }]}
+        summary={{ total_users: 500, domain: 'tax', revenue_at_risk: { total: 50000000 }, metrics: { total_high_risk_users: 100 } }}
+        users={Array.from({ length: 100 }, (_, i) => ({ user_id: `T${i}`, churn_probability: 0.6, revenue_at_risk: 500000 }))}
+        metrics={{ total_high_risk_users: 100 }}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /View Analytics/i }));
+    // 20 users * 10% lift * ₹5,00,000 RAR = ₹10.00L (over 365 days), not clamped ₹0.1L
+    expect(screen.getByText('+₹10.00L')).toBeInTheDocument();
+    expect(screen.getByText(/Over 365 Days/i)).toBeInTheDocument();
+  });
 });

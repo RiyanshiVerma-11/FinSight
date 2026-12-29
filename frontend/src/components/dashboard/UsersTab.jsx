@@ -74,6 +74,9 @@ export default function UsersTab({
   }, [rawUsers, searchQuery, quickFilter, customAccountFilter, segmentFilter, thresholds]);
 
   const visibleAccounts = sortedAccounts.slice(0, 50);
+  const flaggedHighRiskCount = rawUsers.length > 0 && rawUsers.length >= (s?.total_users || 0)
+    ? rawUsers.filter((u) => u.churn_probability >= riskThreshold).length
+    : (s?.metrics?.total_high_risk_users ?? rawUsers.filter((u) => u.churn_probability >= riskThreshold).length);
   const avgOneYrValue = rawUsers.length
     ? rawUsers.reduce((acc, u) => acc + (u.predicted_ltv || u.monetary || 0), 0) / rawUsers.length
     : 0;
@@ -107,7 +110,7 @@ export default function UsersTab({
               <div style={{ textAlign: 'right' }}>
                 <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700 }}>High-Risk Customers</div>
                 <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#be123c', fontVariantNumeric: 'tabular-nums' }}>
-                  {s?.metrics?.total_high_risk_users || rawUsers.filter((u) => u.churn_probability >= riskThreshold).length}
+                  {flaggedHighRiskCount}
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>

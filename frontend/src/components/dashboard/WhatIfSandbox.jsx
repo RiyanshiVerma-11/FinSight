@@ -51,14 +51,14 @@ const DOMAIN_STRATEGIC_PRESETS = {
   upi: [
     {
       id: 'strat_upi_failure',
-      title: "Fix Technical Failure Rate",
+      title: "Early Idle-Gap Recovery",
       segment: "Needs Attention",
-      feature: "failure_rate",
-      delta: -50,
-      description: "Deploy instant failover routing to reduce UPI payment failures by 50% for drifting users.",
+      feature: "recency",
+      delta: -40,
+      description: "Send automated UPI autopay nudges to cut payment idle gaps by 40% for fading users.",
       icon: Zap,
-      badge: "Friction Reduction",
-      costPerUser: 25
+      badge: "Habit Recovery",
+      costPerUser: 35
     },
     {
       id: 'strat_upi_fading',
@@ -73,13 +73,13 @@ const DOMAIN_STRATEGIC_PRESETS = {
     },
     {
       id: 'strat_upi_champions',
-      title: "2x UPI Reward Points Boost",
-      segment: "Champions",
+      title: "2x UPI Habit Rewards Boost",
+      segment: "Promising",
       feature: "frequency",
       delta: 25,
-      description: "Reward 'The Loyal Giant' cohort with 2x points to increase daily usage frequency by 25%.",
+      description: "Reward 'Growing' UPI payers with 2x streaks to boost transaction cadence by 25%.",
       icon: Trophy,
-      badge: "High LTV Lock-in",
+      badge: "Cadence Lift",
       costPerUser: 40
     }
   ],
@@ -121,25 +121,36 @@ const DOMAIN_STRATEGIC_PRESETS = {
   tax: [
     {
       id: 'strat_tax_bundle',
-      title: "Multi-Section 80C Auto-Wizard",
-      segment: "Needs Attention",
-      feature: "section_count",
-      delta: 40,
-      description: "Provide automated deduction discovery to encourage multi-section filing for drifting tax users.",
+      title: "TDS Reconciliation & Rate Audit",
+      segment: "At Risk",
+      feature: "tds_rate",
+      delta: -25,
+      description: "Run automated Form 26AS reconciliation to reduce excess TDS friction by 25% for at-risk filers.",
       icon: Tag,
-      badge: "Filing Expansion",
-      costPerUser: 150
+      badge: "Compliance Audit",
+      costPerUser: 120
     },
     {
       id: 'strat_tax_reminders',
       title: "Filing Deadline Reminders",
-      segment: "At Risk",
+      segment: "Promising",
       feature: "recency",
       delta: -25,
       description: "Send automated SMS and WhatsApp deadline reminders to cut credit delay by 25%.",
       icon: Bell,
       badge: "Loss Prevention",
       costPerUser: 30
+    },
+    {
+      id: 'strat_tax_champions',
+      title: "VIP Tax Advisory Expansion",
+      segment: "Champions",
+      feature: "monetary",
+      delta: 25,
+      description: "Offer concierge wealth-tax review to retain high-volume filers.",
+      icon: Trophy,
+      badge: "High-Value Protection",
+      costPerUser: 250
     }
   ],
   retail: [

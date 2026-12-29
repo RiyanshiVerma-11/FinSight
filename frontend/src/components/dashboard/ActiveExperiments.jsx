@@ -2,8 +2,9 @@ import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { FlaskConical, Beaker, Play, CheckCircle, Clock, Zap, Users, ExternalLink, Check, Plus, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { formatCurrency, getRiskThresholds } from '../../utils/formatters';
 
-export default function ActiveExperiments({ hypotheses, segments, metrics, onNavigate }) {
+export default function ActiveExperiments({ hypotheses, segments, metrics, summary, users = [], onNavigate }) {
   const [deployedKeys, setDeployedKeys] = useState(() => new Set());
   const [customExperiments, setCustomExperiments] = useState([]);
   const [showCustomForm, setShowCustomForm] = useState(false);
@@ -32,16 +33,35 @@ export default function ActiveExperiments({ hypotheses, segments, metrics, onNav
     const liftMatch = h.hypothesis?.match(/([\d.]+)%/);
     const predictedLift = h.expected_lift_pct ? String(h.expected_lift_pct) : (liftMatch ? liftMatch[1] : '5.0');
 
-    const totalUsers = metrics?.user_volume || metrics?.total_users || 500;
-    const highRiskUsers = metrics?.total_high_risk_users || Math.floor(totalUsers * 0.25);
-    const testGroupSize = Math.max(20, Math.floor(highRiskUsers * 0.20));
+    const segTotal = segments ? Object.values(segments).reduce((acc, v) => acc + Number(v || 0), 0) : 0;
+    const totalUsers = summary?.total_users || segTotal || metrics?.user_volume || metrics?.total_users || 500;
+    const thresholds = getRiskThresholds(summary || { metrics });
+    const highRiskCohort = Array.isArray(users) && users.length > 0
+      ? users.filter((u) => Number(u.churn_probability || 0) >= thresholds.high)
+      : [];
+    const highRiskUsers = highRiskCohort.length > 0
+      ? highRiskCohort.length
+      : (metrics?.total_high_risk_users || Math.floor(totalUsers * 0.25));
+    const testGroupSize = Math.max(10, Math.floor(highRiskUsers * 0.20));
 
-    const duration = 14;
-    const avgLtv = metrics?.avg_ltv || (metrics?.total_revenue ? metrics.total_revenue / (metrics.user_volume || 1) : 1200);
-    const revImpact = (testGroupSize * (Number(predictedLift) / 100)) * avgLtv;
-    const revLakhs = Math.max(0.1, revImpact / 100000).toFixed(1);
+    const isTax = (summary?.domain || '').toLowerCase() === 'tax';
+    const duration = isTax ? 30 : 14;
+    const horizonDays = isTax ? 365 : 90;
 
-    return { predictedLift, testGroupSize, duration, revLakhs };
+    // Ground expected protection in actual Revenue at Risk (or monetary exposure) of high-risk users
+    const totalRar = Number(summary?.revenue_at_risk?.total ?? summary?.revenue_at_risk ?? 0);
+    const cohortAvgRar = highRiskCohort.length > 0
+      ? highRiskCohort.reduce((acc, u) => acc + Number(u.revenue_at_risk || u.monetary || 0), 0) / highRiskCohort.length
+      : 0;
+    const fallbackPerUserValue = cohortAvgRar > 0
+      ? cohortAvgRar
+      : (totalRar > 0 && highRiskUsers > 0
+        ? totalRar / highRiskUsers
+        : (metrics?.avg_ltv || (metrics?.total_revenue ? metrics.total_revenue / Math.max(totalUsers, 1) : 1200)));
+    const revImpact = Math.max(0, testGroupSize * (Number(predictedLift) / 100) * fallbackPerUserValue);
+    const revFormatted = formatCurrency(revImpact);
+
+    return { predictedLift, testGroupSize, duration, horizonDays, revFormatted };
   };
 
   const totalTests = allHypotheses.length;
@@ -148,8 +168,8 @@ export default function ActiveExperiments({ hypotheses, segments, metrics, onNav
                     </div>
                     <div style={{ background: 'rgba(99,102,241,0.06)', border: '1px solid rgba(99,102,241,0.22)', padding: '0.85rem 1rem', borderRadius: '12px' }}>
                       <div style={{ fontSize: '0.66rem', fontWeight: 800, color: '#4338ca', textTransform: 'uppercase', marginBottom: '0.25rem', letterSpacing: '0.05em' }}>Revenue Protection</div>
-                      <div style={{ fontSize: '1.55rem', fontWeight: 900, color: '#4338ca', lineHeight: 1.05 }}>+₹{m.revLakhs}L</div>
-                      <div style={{ fontSize: '0.7rem', color: '#4f46e5', marginTop: '0.25rem', fontWeight: 600 }}>Over 90 Days</div>
+                      <div style={{ fontSize: '1.55rem', fontWeight: 900, color: '#4338ca', lineHeight: 1.05 }}>+{m.revFormatted}</div>
+                      <div style={{ fontSize: '0.7rem', color: '#4f46e5', marginTop: '0.25rem', fontWeight: 600 }}>Over {m.horizonDays} Days</div>
                     </div>
                   </div>
 

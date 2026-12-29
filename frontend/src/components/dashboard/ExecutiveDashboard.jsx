@@ -123,7 +123,9 @@ export default function ExecutiveDashboard({
   const churnPct = (currentChurnRisk * 100 || 0).toFixed(1);
   const revenueWeightedPct = (revenueWeightedRisk * 100).toFixed(1);
   const driftStatus = s?.metrics?.drift?.status || 'STABLE';
-  const confidence = s?.data_health?.score || 0;
+  const confidence = s?.metrics?.roc_auc != null
+    ? Number((s.metrics.roc_auc * 100).toFixed(1))
+    : (s?.data_health?.score || 0);
 
   const enrichedSegments = useMemo(() => {
     const bySegRev = {};

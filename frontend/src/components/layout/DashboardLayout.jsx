@@ -686,6 +686,8 @@ export default function DashboardLayout({
                       hypotheses={s?.hypotheses}
                       segments={s?.segments}
                       metrics={s?.metrics}
+                      summary={s}
+                      users={data?.users}
                       onNavigate={(tab) => setActiveTab(tab)}
                     />
                   </Section>

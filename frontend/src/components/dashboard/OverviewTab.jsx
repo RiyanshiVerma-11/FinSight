@@ -26,20 +26,20 @@ export default function OverviewTab({
 
   let margin = 1.0;
   let marginDisplay = '100%';
-  let marginDesc = 'Direct transaction volume.';
   if (isTax) {
     margin = 0.05;
     marginDisplay = '5%';
-    marginDesc = 'Wealth management commission margin.';
   } else if (isUpi) {
     margin = 0.005;
     marginDisplay = '0.5%';
-    marginDesc = 'Platform transaction fee margin.';
   }
 
-  const addressableMarginValue = totalMonitoredWealth * margin;
+  const feePoolEstimate = totalMonitoredWealth * margin;
   const rocAuc = s?.metrics?.roc_auc || 0.75;
   const recoveryEfficiency = Math.min(0.40, Math.max(0.10, rocAuc * 0.4));
+  const potentialSavedVal = Number(s?.potential_recovery?.value ?? s?.potential_recovery ?? 0);
+  const addressableRarVal = recoveryEfficiency > 0 ? (potentialSavedVal / recoveryEfficiency) : 0;
+  const addressableCount = s?.potential_recovery?.addressable_count ?? s?.metrics?.total_high_risk_users ?? 0;
 
   return (
     <>
@@ -114,18 +114,20 @@ export default function OverviewTab({
                 {formatCurrency(totalMonitoredWealth)}
               </span>
               <span style={{ fontSize: '0.7rem', color: '#596579' }}>
-                Past transactions across {s?.total_users || users.length} customers.
+                Across {s?.total_users || users.length} customers{(isUpi || isTax) ? ` (~${formatCurrency(feePoolEstimate)} @ ${marginDisplay} fee)` : ''}.
               </span>
             </div>
 
             <div className="audit-panel-card">
               <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569' }}>
-                Estimated Fee Revenue
+                Addressable Risk Pool
               </span>
               <span style={{ fontSize: '1.22rem', fontWeight: 800, color: '#4338ca', fontVariantNumeric: 'tabular-nums' }}>
-                {formatCurrency(addressableMarginValue)} <span style={{ fontSize: '0.74rem', fontWeight: 600, color: '#596579' }}>({marginDisplay})</span>
+                {formatCurrency(addressableRarVal)}
               </span>
-              <span style={{ fontSize: '0.7rem', color: '#596579' }}>{marginDesc}</span>
+              <span style={{ fontSize: '0.7rem', color: '#596579' }}>
+                {addressableCount > 0 ? `${addressableCount} flagged accounts targeted.` : 'Flagged at-risk volume targeted.'}
+              </span>
             </div>
 
             <div className="audit-panel-card">
@@ -133,7 +135,7 @@ export default function OverviewTab({
                 Estimated Save Rate
               </span>
               <span style={{ fontSize: '1.22rem', fontWeight: 800, color: '#047857', fontVariantNumeric: 'tabular-nums' }}>
-                {(recoveryEfficiency * 100).toFixed(2)}%
+                {(recoveryEfficiency * 100).toFixed(1)}%
               </span>
               <span style={{ fontSize: '0.7rem', color: '#596579' }}>
                 Based on prediction accuracy ({(rocAuc * 100).toFixed(1)}%).
@@ -145,10 +147,10 @@ export default function OverviewTab({
                 Estimated Money Saved
               </span>
               <span style={{ fontSize: '1.22rem', fontWeight: 800, color: '#b45309', fontVariantNumeric: 'tabular-nums' }}>
-                {formatCurrency(s?.potential_recovery?.value || s?.potential_recovery || 0)}
+                {formatCurrency(potentialSavedVal)}
               </span>
               <span style={{ fontSize: '0.7rem', color: '#596579' }}>
-                At-risk money × save rate.
+                Addressable risk × save rate.
               </span>
             </div>
           </div>
