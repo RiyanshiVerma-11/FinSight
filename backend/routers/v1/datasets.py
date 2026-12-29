@@ -674,10 +674,58 @@ def _prepare_tax_df(df: pd.DataFrame, custom_mapping: dict | None = None) -> pd.
 
 def _prepare_bank_churn_df(df: pd.DataFrame, custom_mapping: dict | None = None) -> pd.DataFrame:
     col_norm_map = {normalize_col(c): c for c in df.columns}
-    
-    # 1. Map columns using BANK_CHURN_MAPPING
+
+    # Check on raw columns BEFORE fuzzy BANK_CHURN_MAPPING runs (otherwise fuzzy match on
+    # 'total_transactions' -> 'frequency' can accidentally consume short date columns like 'ts').
+    raw_ts_col = (custom_mapping or {}).get('timestamp') if (custom_mapping or {}).get('timestamp') in df.columns else None
+    if not raw_ts_col:
+        for ts_cand in ('ts', 'timestamp', 'txn_date', 'transaction_date', 'date_of_credit', 'date', 'invoicedate'):
+            cand_match = col_norm_map.get(normalize_col(ts_cand))
+            if cand_match and cand_match in df.columns:
+                raw_ts_col = cand_match
+                break
+
+    raw_uid_col = (custom_mapping or {}).get('user_id') if (custom_mapping or {}).get('user_id') in df.columns else None
+    if not raw_uid_col:
+        for uid_cand in ('customer_id', 'user_id', 'payer_user_id', 'id', 'account_number'):
+            cand_match = col_norm_map.get(normalize_col(uid_cand))
+            if cand_match and cand_match in df.columns:
+                raw_uid_col = cand_match
+                break
+
+    has_real_timestamps = False
+    if raw_ts_col:
+        parsed_ts = pd.to_datetime(df[raw_ts_col], errors='coerce')
+        if parsed_ts.notna().mean() >= 0.5 and parsed_ts.nunique() > 1:
+            has_real_timestamps = True
+
+    unique_users = int(df[raw_uid_col].nunique()) if raw_uid_col else len(df)
+    has_summary_churn_col = any(
+        normalize_col(c) in {'exited', 'churn', 'churned', 'churnflag', 'ischurn', 'attrition', 'targetchurn'}
+        for c in df.columns
+    )
+    is_prelabeled_summary = has_summary_churn_col and unique_users >= len(df)
+
+    if has_real_timestamps and not is_prelabeled_summary and len(df) > unique_users:
+        tx_mapping = {
+            'user_id': BANK_CHURN_MAPPING['user_id'] + UPI_MAPPING['user_id'],
+            'timestamp': ['ts', 'timestamp', 'txn_date', 'transaction_date', 'date_of_credit', 'date', 'created_at'],
+            'amount': ['amount_inr', 'amount', 'txn_amount', 'transaction_amount', 'gross_amount_inr', 'balance', 'value'],
+            'description': ['merchant_category', 'merchant', 'payee_name', 'description', 'txn_type', 'product'],
+            'status': ['status', 'response_code', 'result', 'txn_status', 'transaction_status'],
+        }
+        df = _map_domain_columns(df, tx_mapping, custom_mapping=custom_mapping)
+        if 'status' in df.columns:
+            df['is_failure'] = df['status'].astype(str).str.upper().isin(['FAILURE', 'FAILED', 'ERR', '0']).astype(int)
+        df['_is_summary'] = False
+        df['domain'] = 'bank_churn'
+        result = _clean_and_post_process_df(df, 'bank_churn')
+        result['_is_summary'] = False
+        return result
+
+    # 1. Summary Bank Churn dataset mapping
     df = _map_domain_columns(df, BANK_CHURN_MAPPING, custom_mapping=custom_mapping)
-    
+
     # Convert tenure (years) to months if raw max is low (<= 25)
     if 'tenure_months' in df.columns:
         raw_tenure = pd.to_numeric(df['tenure_months'], errors='coerce').fillna(6.0).astype(float)
@@ -757,11 +805,13 @@ def _prepare_generic_df(df: pd.DataFrame, custom_mapping: dict | None = None) ->
     df['domain'] = 'generic'
     return _clean_and_post_process_df(df, 'generic')
 
-def _process_dataframe(df: pd.DataFrame, cache_key: str = "_default") -> dict:
+def _process_dataframe(df: pd.DataFrame, cache_key: str = "_default", fast_mode: bool | None = None) -> dict:
     eng = AnalyticsEngine()
     rfm_results, silhouette = eng.calculate_rfm(df)
     model_id = cache_key if cache_key != "_default" else None
-    churn_results, drivers, metrics, shap_data = eng.predict_churn(df, rfm_results, model_id=model_id)
+    churn_results, drivers, metrics, shap_data = eng.predict_churn(
+        df, rfm_results, model_id=model_id, fast_mode=fast_mode
+    )
     lifecycle = eng.get_lifecycle_stages(df)
     segment_churn = eng.get_segment_churn(churn_results)
     product_mix = eng.analyze_product_mix(df, churn_results)

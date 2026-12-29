@@ -171,4 +171,28 @@ describe('UploadConfirmModal editable column mapping & domain override', () => {
       'upi'
     );
   });
+
+  it('shows live staged progress message while analyzing an upload', () => {
+    render(
+      <UploadConfirmModal
+        isOpen
+        loading={false}
+        analyzing
+        file={{ name: 'raw_logs.csv' }}
+        preview={{
+          filename: 'raw_logs.csv',
+          domain: 'upi',
+          domain_label: 'UPI & Payment Logs',
+          available_columns: ['payer_user_id', 'ts', 'amount_inr'],
+          canonical_mapping: { user_id: 'payer_user_id', timestamp: 'ts', amount: 'amount_inr' },
+          dataset_profile: { row_count: 150, column_count: 3, clean_pct: 100 },
+        }}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent(/Preparing schema & engineering behavioral features/i);
+    expect(screen.getByRole('button', { name: /Analyzing Dataset/i })).toBeDisabled();
+  });
 });

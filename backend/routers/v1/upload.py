@@ -2,7 +2,7 @@ from fastapi import APIRouter, UploadFile, File, Form, HTTPException
 import pandas as pd
 import io
 import json
-import time
+import hashlib
 import logging
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
@@ -103,6 +103,25 @@ async def analyze_data(
     logger.info(f"Upload '{file.filename}' shape={df.shape}, raw columns: {list(df.columns)}")
     domain = clean_domain or _detect_domain(df)
     logger.info(f"Upload '{file.filename}' effective domain: {domain.upper()}")
+    sig_payload = json.dumps(
+        {
+            "map": parsed_mapping or {},
+            "domain": clean_domain or domain,
+        },
+        sort_keys=True,
+    )
+    upload_hash = hashlib.sha256(contents + sig_payload.encode("utf-8")).hexdigest()[:12]
+    cache_key = f"upload_{filename}_{upload_hash}"
+
+    with state._cache_lock:
+        if cache_key in state._results_cache and cache_key in state._engine_cache:
+            _ = state._engine_cache[cache_key]
+            cached = state._results_cache[cache_key]
+            state.set_active_key(cache_key)
+            state._engine_cache["upload"] = state._engine_cache[cache_key]
+            logger.info(f"⚡ Upload cache hit for '{filename}' ({upload_hash})")
+            return cached
+
     df = _prepare_data_df(df, custom_mapping=parsed_mapping, domain_override=clean_domain)
     logger.info(f"Upload '{file.filename}' after prep columns: {sorted(list(df.columns))}")
     
@@ -116,16 +135,15 @@ async def analyze_data(
                    "Please ensure your file has Customer ID, Date, and Amount/Price columns."
         )
     
-    cache_key = f"upload_{file.filename}_{int(time.time())}"
-    
     try:
         loop = asyncio.get_running_loop()
         result = await loop.run_in_executor(
-            _ml_executor, _process_dataframe, df, cache_key
+            _ml_executor, _process_dataframe, df, cache_key, True
         )
-        state.set_active_key(cache_key)
         with state._cache_lock:
+            state._results_cache[cache_key] = result
             state._engine_cache["upload"] = state._engine_cache.get(cache_key, {})
+        state.set_active_key(cache_key)
         return result
     except Exception as e:
         logger.error(f"Analysis failed for uploaded file '{file.filename}': {e}")

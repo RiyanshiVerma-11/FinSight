@@ -154,7 +154,12 @@ function App() {
       setView("dashboard");
     } catch (err) {
       setPendingUpload({ file: null, preview: null, loading: false });
-      alert(err.response?.data?.detail || "Error processing file.");
+      const msg =
+        err.response?.data?.detail ||
+        (err.code === 'ECONNABORTED'
+          ? 'Upload analysis timed out on the server. Please retry — cached files load much faster.'
+          : err.message || 'Error processing file.');
+      alert(msg);
     }
   };
 

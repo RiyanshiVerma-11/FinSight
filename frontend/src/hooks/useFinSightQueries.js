@@ -108,7 +108,7 @@ export const useFileUpload = (options) => {
           fd.append('domain_override', input.domainOverride);
         }
       }
-      const { data } = await axios.post(`${API_URL}/analyze`, fd);
+      const { data } = await axios.post(`${API_URL}/analyze`, fd, { timeout: 180000 });
       return data;
     },
     ...options

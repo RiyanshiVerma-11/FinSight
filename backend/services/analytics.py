@@ -189,23 +189,42 @@ class AnalyticsEngine:
         # Fallback to neutral importances if model is not suited for importance ranking
         return np.ones(len(self._feature_names)) / max(len(self._feature_names), 1) if self._feature_names else np.array([])
 
-    def _tune_model(self, X, y):
+    @staticmethod
+    def _unwrap_tree_explainer_model(model):
+        """Return a tree-compatible estimator (unwrapping StackingClassifier base estimators when needed)."""
+        if model is not None and isinstance(model, StackingClassifier) and getattr(model, 'estimators_', None):
+            return next(
+                (
+                    est for est in model.estimators_
+                    if hasattr(est, 'tree_') or hasattr(est, 'estimators_') or hasattr(est, 'get_booster')
+                ),
+                model,
+            )
+        return model
+
+    def _tune_model(self, X, y, fast_mode: bool = False):
         """Tune hyperparameters for RF and HistGradientBoosting."""
         if len(X) < 100 or y.nunique() < 2 or y.value_counts().min() < 5:
             logger.warning("⚠️  Skipping tuning: dataset too small or single-class.")
             return
 
-        logger.info(f"🛠️  Tuning Ensemble on {len(X)} samples...")
-        # Use simpler grids for faster initialization
-        cv_folds = 3 if len(X) >= 1000 else 2
+        logger.info(f"🛠️  Tuning Ensemble on {len(X)} samples (fast_mode={fast_mode})...")
+        cv_folds = 2 if (fast_mode or len(X) < 1000) else 3
         cv_strategy = StratifiedKFold(n_splits=cv_folds, shuffle=True, random_state=42)
 
-        # 1. Tune Random Forest - Regularize small datasets without hurting larger cohorts
-        rf_params = {
-            'n_estimators': [200],
-            'max_depth': [6, 12] if len(X) < 400 else [10, 20],
-            'min_samples_leaf': [5, 10] if len(X) < 400 else [5],
-        }
+        # 1. Tune Random Forest - compact grid in fast/cloud mode to stay responsive on constrained CPUs
+        if fast_mode:
+            rf_params = {
+                'n_estimators': [200] if len(X) < 400 else [100],
+                'max_depth': [6, 12] if len(X) < 400 else [10, 15],
+                'min_samples_leaf': [5, 10] if len(X) < 400 else [5],
+            }
+        else:
+            rf_params = {
+                'n_estimators': [200],
+                'max_depth': [6, 12] if len(X) < 400 else [10, 20],
+                'min_samples_leaf': [5, 10] if len(X) < 400 else [5],
+            }
         grid_rf = GridSearchCV(
             RandomForestClassifier(random_state=42, n_jobs=1, class_weight='balanced_subsample'),
             rf_params, cv=cv_strategy, scoring='roc_auc', n_jobs=1
@@ -215,10 +234,11 @@ class AnalyticsEngine:
         logger.info(f"🌲 RF Tuned (AUC≈{grid_rf.best_score_:.4f})")
 
         # 2. Tune HistGradientBoosting - Simplified Grid
-        hgb_params = {
-            'max_iter': [100, 200],
-            'learning_rate': [0.05, 0.1],
-        }
+        hgb_params = (
+            {'max_iter': [100], 'learning_rate': [0.05, 0.1]}
+            if fast_mode
+            else {'max_iter': [100, 200], 'learning_rate': [0.05, 0.1]}
+        )
         grid_hgb = GridSearchCV(
             self.hgb_model, hgb_params, cv=cv_strategy, scoring='roc_auc', n_jobs=1
         )
@@ -399,11 +419,13 @@ class AnalyticsEngine:
     # ────────────────────────────────────────────
     #  2. Churn Prediction (proper train/test)
     # ────────────────────────────────────────────
-    def predict_churn(self, df, rfm_df=None, model_id=None):
+    def predict_churn(self, df, rfm_df=None, model_id=None, fast_mode=None):
         """
         Predicts churn. Supports both temporal transactional data and 
         pre-labeled summary datasets (like Bank Churn).
         """
+        if fast_mode is None:
+            fast_mode = bool(os.environ.get('RENDER') or os.environ.get('IS_CLOUD') == '1')
         if 'user_id' not in df.columns:
             df = df.copy()
             df['user_id'] = [str(i) for i in range(len(df))]
@@ -505,8 +527,10 @@ class AnalyticsEngine:
                 
                 # Cache explainer
                 if HAS_SHAP:
-                    try: self._explainer = shap.TreeExplainer(self._raw_model)
-                    except Exception: self._explainer = None
+                    try:
+                        self._explainer = shap.TreeExplainer(self._unwrap_tree_explainer_model(self._raw_model))
+                    except Exception:
+                        self._explainer = None
                 
                 # NOTE: Performance Optimization ── Return immediately if cache is hit
                 # to prevent redundant retraining and OOM crashes on large datasets.
@@ -736,7 +760,7 @@ class AnalyticsEngine:
         # ── STEP 3: Train models (skip only if verified fitted model loaded from cache) ──
         if not self._is_fitted(self.best_model):
             logger.info("🧪 Dataset-specific optimization required. Calibrating AI Engine...")
-            self._tune_model(X_train, y_train)  # may refine self.model / self.xgb_model
+            self._tune_model(X_train, y_train, fast_mode=bool(fast_mode))  # may refine self.model / self.xgb_model
 
             # Guarantee both base models are fitted (tuning already fits them, but
             # if dataset was too small for tuning they remain unfitted — fix that here).
@@ -752,11 +776,16 @@ class AnalyticsEngine:
                 scale_pos_weight = neg_count / max(pos_count, 1)
                 logger.info(f"⚖️  Class balance: {pos_count} churned vs {neg_count} retained → scale_pos_weight={scale_pos_weight:.2f}")
                 if not self._is_fitted(self.xgb_model):
-                    self.xgb_model.set_params(scale_pos_weight=scale_pos_weight, max_delta_step=1)
+                    xgb_updates = {'scale_pos_weight': scale_pos_weight, 'max_delta_step': 1}
+                    if fast_mode:
+                        xgb_updates['n_estimators'] = 120
+                    self.xgb_model.set_params(**xgb_updates)
                     self.xgb_model.fit(X_train, y_train)
                     logger.info("🚀 XGB fit complete ✓")
             
             if not self._is_fitted(self.model):
+                if fast_mode and hasattr(self.model, 'set_params'):
+                    self.model.set_params(n_estimators=100)
                 self.model.fit(X_train, y_train)
                 logger.info("🌲 RF fit complete ✓")
 
@@ -778,7 +807,8 @@ class AnalyticsEngine:
             logger.info(f"✅ Selected '{model_name}' (AUC: {auc_val:.4f})")
 
             # ── Stacking Meta-Learner (RF + XGB → LogisticRegressionCV) ──
-            if len(candidate_models) >= 2 and len(X_train) >= 300:
+            # Skip redundant 3-fold clone/re-fit stacking in fast_mode (cloud uploads) to prevent multi-minute stalls
+            if not fast_mode and len(candidate_models) >= 2 and len(X_train) >= 300:
                 try:
                     rf_fitted = next((m for n, m, a in candidate_models if 'Forest' in n), None)
                     xgb_fitted = next((m for n, m, a in candidate_models if 'XGB' in n), None)
@@ -912,7 +942,8 @@ class AnalyticsEngine:
             logger.info("⏩ Skipping cross-validation for massive dataset to save time.")
             cv_auc_mean, cv_auc_std = 0.0, 0.0
         else:
-            cv_n = min(5, len(X_train_full) // 10)
+            max_cv = 3 if fast_mode else 5
+            cv_n = min(max_cv, len(X_train_full) // 10)
             if cv_n >= 2:
                 cv = StratifiedKFold(n_splits=cv_n, shuffle=True, random_state=42)
                 # Use self.best_model instead of self.model to ensure we report CV for the chosen algorithm
@@ -1149,12 +1180,7 @@ class AnalyticsEngine:
         # 8. Cache explainer for per-user SHAP (use strongest tree base estimator if Stacking won)
         if HAS_SHAP:
             try:
-                explainer_target = self._raw_model
-                if isinstance(explainer_target, StackingClassifier) and getattr(explainer_target, 'estimators_', None):
-                    explainer_target = next(
-                        (est for est in explainer_target.estimators_ if hasattr(est, 'tree_') or hasattr(est, 'estimators_') or hasattr(est, 'get_booster')),
-                        explainer_target,
-                    )
+                explainer_target = self._unwrap_tree_explainer_model(self._raw_model)
                 self._explainer = shap.TreeExplainer(explainer_target)
             except Exception:
                 self._explainer = None
@@ -1640,14 +1666,16 @@ class AnalyticsEngine:
             # Use a smaller sample for faster dashboard updates
             sample_size = min(200, len(X))
             X_sample = X.sample(sample_size, random_state=42) if len(X) > sample_size else X
-            shap_model = self._raw_model
-            from sklearn.ensemble import StackingClassifier
+            shap_model = self._unwrap_tree_explainer_model(self._raw_model)
             if isinstance(shap_model, StackingClassifier):
-                logger.info("SHAP method: KernelExplainer (stacking)")
-                bg_size = min(100, len(X))
+                logger.info("SHAP method: KernelExplainer (stacking fallback)")
+                bg_size = min(20, len(X))
+                eval_size = min(40, len(X_sample))
                 bg_sample = X.sample(bg_size, random_state=42) if len(X) > bg_size else X
+                eval_sample = X_sample.sample(eval_size, random_state=42) if len(X_sample) > eval_size else X_sample
                 explainer = shap.KernelExplainer(shap_model.predict_proba, bg_sample)
-                shap_values = explainer.shap_values(X_sample)
+                shap_values = explainer.shap_values(eval_sample)
+                X_sample = eval_sample
             else:
                 explainer = shap.TreeExplainer(shap_model)
                 shap_values = explainer.shap_values(X_sample)
@@ -1698,6 +1726,23 @@ class AnalyticsEngine:
     #  Advanced Revenue Simulation & Forecast
     # ────────────────────────────────────────────
 
+    def _resolve_addressable_cohort(self, rfm_df, metrics=None):
+        """Resolve addressable intervention cohort mask and AUC-calibrated capture efficiency."""
+        risk_threshold = float(getattr(self, '_last_threshold', 0.5))
+        probs = pd.to_numeric(rfm_df['churn_probability'], errors='coerce').fillna(0.0)
+        at_risk_mask = probs >= risk_threshold
+        critical_count = int(at_risk_mask.sum())
+        max_prob = float(probs.max()) if len(probs) > 0 else 0.0
+        target_threshold = (
+            risk_threshold * 0.7
+            if max_prob >= risk_threshold
+            else float(probs.quantile(0.75)) if len(probs) > 0 else risk_threshold
+        )
+        addressable_mask = probs >= target_threshold
+        auc = float(metrics.get('roc_auc', 0.75)) if metrics else 0.75
+        recovery_efficiency = min(0.40, max(0.10, auc * 0.40))
+        return addressable_mask, recovery_efficiency, target_threshold, critical_count, bool(max_prob < risk_threshold)
+
     def get_potential_recovery(self, rfm_df, metrics=None):
         """
         Simulate total potential revenue recovery if we apply interventions
@@ -1705,33 +1750,13 @@ class AnalyticsEngine:
         """
         if 'churn_probability' not in rfm_df.columns or 'revenue_at_risk' not in rfm_df.columns:
             return {'value': 0.0, 'efficiency': 0.0}
-            
-        # Use dynamic threshold from model
-        risk_threshold = getattr(self, '_last_threshold', 0.5)
-        # Recovery targets users with risk >= threshold
-        at_risk = rfm_df[rfm_df['churn_probability'] >= risk_threshold].copy()
-        if at_risk.empty:
-            return {'value': 0.0, 'efficiency': 0.0}
-            
-        # Data-driven recovery efficiency cap based on model confidence
-        # More accurate models allow for more precise (and thus effective) targeting
-        auc = metrics.get('roc_auc', 0.75) if metrics else 0.75
-        
-        # ── Enterprise Fix: Addressable Recovery Logic ──
-        # We target not just 'Critical' users but a weighted slice of the entire 'At Risk' segment.
-        # ADAPTIVE THRESHOLD: If the model is very stable and no one is >50%, 
-        # we target the top 15% most risky users instead.
-        max_prob = rfm_df['churn_probability'].max()
-        target_threshold = risk_threshold * 0.7
-        if max_prob < risk_threshold:
-            # Fallback to 75th percentile if the absolute risk is low
-            target_threshold = rfm_df['churn_probability'].quantile(0.75)
-            logger.info(f"Low absolute risk detected (max={max_prob:.2f}). Adjusting addressable threshold to {target_threshold:.2f}")
 
-        # Efficiency is scaled by AUC: Higher confidence = Higher capture.
-        recovery_efficiency = min(0.40, max(0.10, auc * 0.4))
-        
-        addressable_mask = rfm_df['churn_probability'] >= target_threshold
+        addressable_mask, recovery_efficiency, _, critical_count, is_adaptive = (
+            self._resolve_addressable_cohort(rfm_df, metrics)
+        )
+        if critical_count == 0:
+            return {'value': 0.0, 'efficiency': 0.0}
+
         addressable_rar = float(np.nan_to_num(rfm_df.loc[addressable_mask, 'revenue_at_risk'].sum()))
         recovery_value = addressable_rar * recovery_efficiency
         addressable_cost = (
@@ -1743,10 +1768,10 @@ class AnalyticsEngine:
         return {
             'value': float(np.nan_to_num(round(recovery_value, 2))),
             'efficiency_pct': round(float(np.nan_to_num(recovery_efficiency * 100)), 1),
-            'critical_count': len(at_risk),
+            'critical_count': critical_count,
             'addressable_count': int(addressable_mask.sum()),
             'addressable_cost': round(addressable_cost, 2),
-            'is_adaptive': bool(max_prob < risk_threshold)
+            'is_adaptive': is_adaptive
         }
 
     # ────────────────────────────────────────────
@@ -3188,13 +3213,14 @@ class AnalyticsEngine:
             except Exception as e:
                 logger.warning(f"Error computing cohort survival floor: {e}")
                 
-        # 2. Target the addressable risk cohort aligned with get_potential_recovery(), prioritized by revenue at risk
-        adoption_benchmark = float(os.environ.get('RETENTION_ADOPTION_DEFAULT', '0.70'))
-        risk_threshold = float(getattr(self, '_last_threshold', 0.5))
-        max_prob = float(np.max(p)) if len(p) else 0.0
-        target_threshold = risk_threshold * 0.7 if max_prob >= risk_threshold else float(rfm_df['churn_probability'].quantile(0.75))
+        # 2. Target the exact addressable risk cohort aligned with get_potential_recovery()
+        addressable_mask, recovery_efficiency, _, critical_count, _ = (
+            self._resolve_addressable_cohort(rfm_df, metrics)
+        )
+        adoption_benchmark = float(os.environ.get('RETENTION_ADOPTION_DEFAULT', '1.0'))
+        adoption_benchmark = min(1.0, max(0.1, adoption_benchmark))
 
-        addressable_df = rfm_df[rfm_df['churn_probability'] >= target_threshold]
+        addressable_df = rfm_df.loc[addressable_mask]
         if addressable_df.empty:
             addressable_df = rfm_df
         if 'revenue_at_risk' in addressable_df.columns:
@@ -3206,9 +3232,11 @@ class AnalyticsEngine:
 
         n_adopt = max(1, int(round(len(ranked_addressable) * adoption_benchmark))) if len(ranked_addressable) > 0 else 0
         adopted_indices = ranked_addressable.index[:n_adopt]
-        adopt_mask = rfm_df.index.isin(adopted_indices)
+        adopt_mask = np.asarray(rfm_df.index.isin(adopted_indices), dtype=bool)
 
-        # 3. Simulate counterfactual behavioral lift with full derived-feature recomputation
+        # 3. Simulate domain-aware counterfactual lift + reconcile with recovery_efficiency
+        has_failure_signal = 'failure_rate' in rfm_df.columns or 'is_failure' in rfm_df.columns
+        is_tax_domain = getattr(self, '_domain', '') == 'tax'
         sim_df = self._apply_counterfactual_deltas(
             rfm_df,
             rfm_df,
@@ -3216,7 +3244,9 @@ class AnalyticsEngine:
             recency_mult=0.55,
             frequency_mult=1.40,
             monetary_mult=1.20,
-            section_mult=1.25 if getattr(self, '_domain', '') == 'tax' else 1.0,
+            failure_mult=0.65 if has_failure_signal else 1.0,
+            tds_rate_mult=0.85 if is_tax_domain else 1.0,
+            section_mult=1.25 if is_tax_domain else 1.0,
         )
 
         feature_columns = self._feature_columns or [f.lower().replace(' ', '_') for f in self._feature_names]
@@ -3235,21 +3265,29 @@ class AnalyticsEngine:
         else:
             opt_probs = p.copy()
 
-        # Keep non-adopted accounts strictly at baseline probability, and ensure adopted accounts
-        # don't worsen due to local tree threshold noise on counterfactual updates.
-        opt_probs = np.where(adopt_mask, np.minimum(opt_probs, p), p)
+        # Keep non-adopted accounts at baseline and reconcile targeted cohort lift with get_potential_recovery()
+        cf_probs = np.where(adopt_mask, np.minimum(opt_probs, p), p)
+        if critical_count > 0:
+            calibrated_target = p * (1.0 - recovery_efficiency)
+            eff_opt_p = np.where(adopt_mask, np.clip(np.minimum(cf_probs, calibrated_target), 0.0, p), p)
+        else:
+            eff_opt_p = cf_probs
 
-        # 4. Calibrate survival propagation to the model's actual training label horizon
+        # 4. Calibrate survival propagation without erasing intervention gap at cohort_floor
         horizon_months = max(1.0, float(getattr(self, '_label_window_days', 90)) / 30.0)
         for i in range(1, n_months + 1):
             month_idx = ((now.month - 1 + i) % 12) + 1
             month_label = calendar.month_abbr[month_idx]
             
-            S_baseline = np.clip((1.0 - p) ** (i / horizon_months), cohort_floor, 1.0)
-            S_opt = np.clip((1.0 - opt_probs) ** (i / horizon_months), cohort_floor, 1.0)
-            
-            baseline_churn = 1.0 - S_baseline
-            opt_churn = 1.0 - S_opt
+            raw_base_churn = 1.0 - (1.0 - p) ** (i / horizon_months)
+            raw_opt_churn = 1.0 - (1.0 - eff_opt_p) ** (i / horizon_months)
+            baseline_churn = np.minimum(1.0 - cohort_floor, raw_base_churn)
+            rel_factor = np.where(
+                raw_base_churn > 1e-9,
+                raw_opt_churn / np.maximum(raw_base_churn, 1e-9),
+                1.0,
+            )
+            opt_churn = np.clip(baseline_churn * rel_factor, 0.0, baseline_churn)
             
             baseline_pct = float(np.sum(baseline_churn * monetary) / max(total_monetary, 1.0)) * 100.0
             optimized_pct = float(np.sum(opt_churn * monetary) / max(total_monetary, 1.0)) * 100.0

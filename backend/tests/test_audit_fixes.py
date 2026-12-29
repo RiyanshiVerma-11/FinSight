@@ -602,5 +602,55 @@ def test_hypothesis_skips_composite_and_driver_labels_stay_unique():
     assert "900000" not in joined
 
 
+def test_forecast_reflects_recovery_efficiency_on_high_risk_cohort_and_preserves_bank_txns():
+    """Verify forecast separates red/green proportional to recovery efficiency (even with high cohort_floor) and bank_churn preserves real transaction timestamps."""
+    from routers.v1.datasets import _prepare_data_df
+
+    # 1. Verify _prepare_data_df(..., domain_override='bank_churn') preserves multi-row timestamps
+    tx_rows = []
+    for uid in range(1, 25):
+        for m in range(1, 5):
+            tx_rows.append({
+                "user_id": f"PG_{uid:03d}",
+                "ts": f"2025-0{m}-{(uid % 20) + 1:02d}",
+                "amount_inr": 1500.0 + uid * 50,
+                "merchant_category": "Travel",
+                "status": "SUCCESS",
+            })
+    raw_pg = pd.DataFrame(tx_rows)
+    prep_pg = _prepare_data_df(raw_pg, domain_override="bank_churn")
+    assert not bool(prep_pg["_is_summary"].any())
+    assert prep_pg["timestamp"].nunique() > 1
+
+    # 2. Verify compute_churn_forecast aligns with get_potential_recovery when counterfactual tree delta is small
+    eng = AnalyticsEngine()
+    eng._domain = "upi"
+    eng._label_window_days = 90
+    eng._last_threshold = 0.25
+    rfm = pd.DataFrame({
+        "user_id": [f"U{i}" for i in range(40)],
+        "recency": [45.0] * 20 + [5.0] * 20,
+        "frequency": [3.0] * 20 + [12.0] * 20,
+        "monetary": [50000.0] * 20 + [20000.0] * 20,
+        "monetary_velocity": [500.0] * 20 + [200.0] * 20,
+        "churn_probability": [0.45] * 20 + [0.05] * 20,
+        "revenue_at_risk": [20000.0] * 20 + [900.0] * 20,
+        "intervention_cost": [200.0] * 40,
+    })
+    cohort_data = [{"cohort": "2025-01", "retention": [100.0, 50.0, 48.0, 45.0]}]
+    metrics = {"roc_auc": 0.64}
+
+    rec = eng.get_potential_recovery(rfm, metrics)
+    forecast = eng.compute_churn_forecast(rfm, cohort_data, metrics, n_months=6)
+    assert rec["efficiency_pct"] == pytest.approx(25.6, abs=0.1)
+    assert len(forecast) == 6
+    # Month 3 (~90d horizon) and Month 6 must show meaningful visible reduction (not ~0.5% collapse)
+    assert forecast[2]["saved"] >= 4.0
+    assert forecast[-1]["saved"] >= 5.0
+    for row in forecast:
+        assert row["baseline"] > row["risk"] >= 0.0
+
+
+
 
 

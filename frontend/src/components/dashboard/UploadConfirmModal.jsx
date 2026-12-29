@@ -53,6 +53,7 @@ export default function UploadConfirmModal({
   analyzing
 }) {
   const [domainOverride, setDomainOverride] = useState('generic');
+  const [elapsedSec, setElapsedSec] = useState(0);
   const [mappingState, setMappingState] = useState({
     user_id: '',
     timestamp: '',
@@ -60,6 +61,15 @@ export default function UploadConfirmModal({
     description: '',
     status: '',
   });
+
+  useEffect(() => {
+    if (!analyzing) {
+      setElapsedSec(0);
+      return;
+    }
+    const timer = window.setInterval(() => setElapsedSec((prev) => prev + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [analyzing]);
 
   useEffect(() => {
     if (!preview) return;
@@ -297,6 +307,28 @@ export default function UploadConfirmModal({
                   {validation.hasDuplicate && (
                     <div role="alert" style={{ padding: '0.6rem 0.85rem', borderRadius: '8px', background: 'rgba(180,83,9,0.1)', color: '#b45309', fontSize: '0.78rem', fontWeight: 600 }}>
                       Two roles currently point to the same column. Choose distinct columns before analyzing.
+                    </div>
+                  )}
+
+                  {analyzing && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      style={{
+                        padding: '0.55rem 0.85rem',
+                        borderRadius: '8px',
+                        background: 'rgba(67, 56, 202, 0.06)',
+                        border: '1px solid rgba(67, 56, 202, 0.18)',
+                        color: '#312e81',
+                        fontSize: '0.77rem',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {elapsedSec < 6
+                        ? `Preparing schema & engineering behavioral features (${elapsedSec}s)…`
+                        : elapsedSec < 18
+                          ? `Training & validating churn models on your columns (${elapsedSec}s)…`
+                          : `Computing SHAP explainability & 6-month forecast (${elapsedSec}s)…`}
                     </div>
                   )}
 
