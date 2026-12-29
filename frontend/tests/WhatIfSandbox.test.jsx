@@ -164,4 +164,64 @@ describe('WhatIfPanel', () => {
       );
     });
   });
+
+  // ── Anomaly regression fixes ─────────────────────────────────────────────
+  it('maps humanized top_drivers using raw_feature, sends consistent ltv_saved to explain-roi, and renders loss & errors cleanly', async () => {
+    vi.mocked(axios.post).mockImplementation((url) => {
+      if (url.includes('/whatif')) {
+        return Promise.resolve({
+          data: {
+            original_churn: 0.25,
+            simulated_churn: 0.35,
+            churn_reduction_pct: -40.0,
+            absolute_reduction: -10.0,
+            users_affected: 100,
+            revenue_saved: 0,
+            revenue_protected: 0,
+            revenue_loss: 52500,
+            ltv_saved: 0,
+            ltv_loss: 120000,
+            feature_importance: 0.32,
+            recommendation: 'This intervention may increase churn.',
+          },
+        });
+      }
+      if (url.includes('/explain-roi')) {
+        return Promise.resolve({ data: { explanation: 'Not profitable.' } });
+      }
+      return Promise.reject(new Error('Unexpected request'));
+    });
+
+    render(
+      <WhatIfPanel
+        segments={MOCK_SEGMENTS}
+        domain="upi"
+        segChurn={[{ segment: 'At Risk', avg_churn: 0.25, est_ltv: 99999, avg_monetary: 5000, intervention_cost: 150 }]}
+        topDrivers={[{ feature: 'UPI Transaction Count', raw_feature: 'frequency', importance: 0.32 }]}
+      />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: /Manual/i }));
+    const selects = screen.getAllByRole('combobox');
+    // Feature option value must remain canonical 'frequency', not 'upi transaction count'
+    expect(selects[1].value).toBe('frequency');
+
+    await userEvent.selectOptions(selects[0], 'At Risk');
+    await userEvent.click(screen.getByRole('button', { name: /See Result/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Potential Revenue Loss/i)).toBeInTheDocument();
+      expect(screen.getByText('₹52,500')).toBeInTheDocument();
+      expect(screen.getByText('-₹1,20,000')).toBeInTheDocument();
+      expect(axios.post).toHaveBeenCalledWith(
+        expect.stringContaining('/explain-roi'),
+        expect.objectContaining({ ltv_gained: -120000, is_profitable: false })
+      );
+    });
+
+    // Error state surfaced visibly instead of silent failure
+    vi.mocked(axios.post).mockRejectedValueOnce({ response: { data: { detail: 'Backend simulation error' } } });
+    await userEvent.click(screen.getByRole('button', { name: /See Result/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Backend simulation error');
+  });
 });

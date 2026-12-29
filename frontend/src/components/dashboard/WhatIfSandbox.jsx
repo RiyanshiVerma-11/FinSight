@@ -10,7 +10,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import FormulaTooltip from '../ui/FormulaTooltip';
 import { PERSONA_DEFINITIONS } from '../../utils/constants';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+let API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+if (API_URL && !API_URL.startsWith('http')) {
+  API_URL = `https://${API_URL}`;
+}
 
 const FEATURE_LABEL_MAP = {
   'frequency': 'Purchase / Transaction Frequency',
@@ -165,6 +168,72 @@ const DOMAIN_STRATEGIC_PRESETS = {
   ]
 };
 
+const SIMULATABLE_FEATURE_ALIASES = {
+  frequency: 'frequency',
+  log_frequency: 'frequency',
+  frequency_velocity: 'frequency',
+  frequency_trend: 'frequency',
+  purchase_frequency: 'frequency',
+  order_count: 'frequency',
+  transaction_count: 'frequency',
+  upi_transaction_count: 'frequency',
+  transaction_pace: 'frequency',
+  num_of_products: 'num_of_products',
+  numofproducts: 'num_of_products',
+  products: 'num_of_products',
+  recency: 'recency',
+  order_delay: 'recency',
+  days_since_last_purchase: 'recency',
+  days_since_last_payment: 'recency',
+  recency_deviation: 'recency',
+  monetary: 'monetary',
+  log_monetary: 'monetary',
+  monetary_velocity: 'monetary',
+  log_monetary_velocity: 'monetary',
+  monetary_trend: 'monetary',
+  spending: 'monetary',
+  wallet_share: 'monetary',
+  amount: 'monetary',
+  avg_basket_value: 'monetary',
+  log_avg_basket_value: 'monetary',
+  gross_amount: 'monetary',
+  gross_income_flow: 'monetary',
+  daily_transaction_volume: 'monetary',
+  total_spent_via_upi: 'monetary',
+  daily_income_run_rate: 'monetary',
+  total_taxable_income: 'monetary',
+  balance: 'balance',
+  account_balance: 'balance',
+  failure_rate: 'failure_rate',
+  is_failure: 'failure_rate',
+  technical_failures: 'failure_rate',
+  upi_failure_rate: 'failure_rate',
+  payment_failure_rate: 'failure_rate',
+  tds_rate: 'tds_rate',
+  tax_burden: 'tds_rate',
+  effective_tds_rate: 'tds_rate',
+  section_count: 'section_count',
+  tax_diversity: 'section_count',
+  tds_section_coverage: 'section_count',
+  credit_score: 'credit_score',
+  creditscore: 'credit_score',
+  credit_rating: 'credit_score',
+};
+
+const resolveSimulatableFeatureId = (driverItem, domainName = 'generic') => {
+  const raw = typeof driverItem === 'object' && driverItem !== null
+    ? (driverItem.raw_feature || driverItem.feature || '')
+    : String(driverItem || '');
+  const normalized = raw.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const mapped = SIMULATABLE_FEATURE_ALIASES[normalized];
+  if (!mapped) return null;
+  if (domainName === 'bank_churn' || domainName === 'banking') {
+    if (mapped === 'frequency') return 'num_of_products';
+    if (mapped === 'monetary') return 'balance';
+  }
+  return mapped;
+};
+
 const parseHypothesisToPreset = (h, domain) => {
   const title = h.title || h.driver || "AI Recommended Action";
   const text = `${h.hypothesis || ''} ${h.action || ''} ${h.expected_impact || ''}`.toLowerCase();
@@ -177,9 +246,14 @@ const parseHypothesisToPreset = (h, domain) => {
   else if (text.includes("hibernating") || text.includes("lost soul") || text.includes("dormant")) targetSegment = "Hibernating";
   else if (text.includes("attention") || text.includes("drifting")) targetSegment = "Needs Attention";
 
+  const isBanking = domain === 'bank_churn' || domain === 'banking';
   let targetFeature = "frequency";
-  if (text.includes("balance") || text.includes("product") || text.includes("credit")) targetFeature = "balance";
+  if (isBanking && text.includes("product")) targetFeature = "num_of_products";
+  else if (isBanking && (text.includes("balance") || text.includes("deposit"))) targetFeature = "balance";
+  else if (isBanking && text.includes("credit score")) targetFeature = "credit_score";
   else if (text.includes("failure") || text.includes("friction") || text.includes("error")) targetFeature = "failure_rate";
+  else if (domain === 'tax' && text.includes("section")) targetFeature = "section_count";
+  else if (domain === 'tax' && text.includes("tds")) targetFeature = "tds_rate";
   else if (text.includes("income") || text.includes("monetary") || text.includes("spend") || text.includes("cashback")) targetFeature = "monetary";
   else if (text.includes("recency") || text.includes("idle") || text.includes("delay")) targetFeature = "recency";
 
@@ -221,13 +295,14 @@ function AnimatedNumber({ value, prefix = '', suffix = '', decimals = 0 }) {
 }
 
 export default function WhatIfSandbox({
-  segments, segChurn, domain, topDrivers, featureNames, s,
-  onSimulationResult, hypotheses, isSummaryData
+  segments, segChurn, domain, topDrivers, s,
+  onSimulationResult, hypotheses
 }) {
   const [segment, setSegment] = useState('');
   const [feature, setFeature] = useState('frequency');
   const [delta, setDelta] = useState(20);
   const [result, setResult] = useState(null);
+  const [simError, setSimError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [activePreset, setActivePreset] = useState(null);
   const [activeCampaign, setActiveCampaign] = useState(null);
@@ -236,41 +311,62 @@ export default function WhatIfSandbox({
   const [roiExplanation, setRoiExplanation] = useState(null);
 
   const segmentNames = useMemo(() => segments ? Object.keys(segments) : [], [segments]);
+  const currentDomain = (domain || s?.domain || 'generic').toLowerCase();
 
-  // Dynamic Dataset-Aware Feature Extraction
+  // Dynamic Dataset-Aware Feature Extraction (strictly mapped to simulatable levers)
   const datasetFeatures = useMemo(() => {
-    const featureList = [];
-    const addedIds = new Set();
-
+    const byId = new Map();
     const drivers = topDrivers || s?.top_drivers || [];
-    drivers.forEach(d => {
-      const rawId = d.feature || d;
-      const cleanId = typeof rawId === 'string' ? rawId.toLowerCase() : rawId;
-      if (!addedIds.has(cleanId)) {
-        addedIds.add(cleanId);
-        const label = FEATURE_LABEL_MAP[cleanId] || (typeof rawId === 'string' ? rawId.replace(/_/g, ' ').toUpperCase() : rawId);
-        const importancePct = d.importance ? `${Math.round(d.importance * 100)}% SHAP` : null;
-        featureList.push({ id: cleanId, label, importancePct });
+
+    drivers.forEach((d) => {
+      const canonicalId = resolveSimulatableFeatureId(d, currentDomain);
+      if (!canonicalId) return;
+      const imp = typeof d === 'object' && d !== null && typeof d.importance === 'number' ? d.importance : 0;
+      const prev = byId.get(canonicalId);
+      if (!prev || imp > prev.importance) {
+        byId.set(canonicalId, {
+          id: canonicalId,
+          label: FEATURE_LABEL_MAP[canonicalId] || canonicalId.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+          importance: imp,
+          importancePct: imp > 0 ? `${Math.round(imp * 100)}% SHAP` : null,
+        });
       }
     });
+
+    const domainDefaults = {
+      upi: [{ id: 'failure_rate', label: FEATURE_LABEL_MAP.failure_rate }],
+      tax: [
+        { id: 'tds_rate', label: FEATURE_LABEL_MAP.tds_rate },
+        { id: 'section_count', label: FEATURE_LABEL_MAP.section_count },
+      ],
+      bank_churn: [
+        { id: 'num_of_products', label: FEATURE_LABEL_MAP.num_of_products },
+        { id: 'balance', label: FEATURE_LABEL_MAP.balance },
+        { id: 'credit_score', label: FEATURE_LABEL_MAP.credit_score },
+      ],
+      banking: [
+        { id: 'num_of_products', label: FEATURE_LABEL_MAP.num_of_products },
+        { id: 'balance', label: FEATURE_LABEL_MAP.balance },
+        { id: 'credit_score', label: FEATURE_LABEL_MAP.credit_score },
+      ],
+    };
 
     const standardDefaults = [
+      ...(domainDefaults[currentDomain] || []),
       { id: 'frequency', label: 'Transaction / Purchase Frequency' },
       { id: 'recency', label: 'Recency (Days Idle)' },
-      { id: 'monetary', label: 'Monetary Spend / Balance (₹)' }
+      { id: 'monetary', label: 'Monetary Spend / Balance (₹)' },
     ];
 
-    standardDefaults.forEach(def => {
-      if (!addedIds.has(def.id)) {
-        addedIds.add(def.id);
-        featureList.push(def);
+    standardDefaults.forEach((def) => {
+      if (!byId.has(def.id)) {
+        byId.set(def.id, { ...def, importance: 0, importancePct: null });
       }
     });
 
-    return featureList;
-  }, [topDrivers, s]);
+    return Array.from(byId.values());
+  }, [topDrivers, s, currentDomain]);
 
-  const currentDomain = domain || s?.domain || 'generic';
   const staticPresets = DOMAIN_STRATEGIC_PRESETS[currentDomain] || DOMAIN_STRATEGIC_PRESETS['upi'];
 
   const dynamicPresets = useMemo(() => {
@@ -312,6 +408,7 @@ export default function WhatIfSandbox({
     const sName = overrideSegment !== undefined ? overrideSegment : segment;
     if (!sName) return;
     setLoading(true);
+    setSimError(null);
     setRoiExplanation(null);
     const f = overrideFeature || feature;
     const d = overrideDelta !== undefined ? overrideDelta : delta;
@@ -323,15 +420,22 @@ export default function WhatIfSandbox({
       if (onSimulationResult) onSimulationResult(resData);
       setAbTest(null);
 
-      // Compute local ROI metrics
+      // Compute ROI metrics consistent with the Retention ROI card below
       const churnImprov = (resData.original_churn - resData.simulated_churn) * 100;
       const sData = segChurn?.find(s => s.segment === sName);
       const ltv = Math.round(sData?.est_ltv || (sData?.avg_monetary ? sData.avg_monetary * 3 : 0));
-      const backendCost = sData?.intervention_cost || 50;
+      const backendCost = sData?.intervention_cost || 150;
 
       const activeC = activeCampaign || activePreset;
-      const cost = activeC ? activeC.costPerUser * resData.users_affected : backendCost * resData.users_affected;
-      const ltvGained = ltv * (churnImprov / 100) * resData.users_affected;
+      const cost = Math.round(
+        activeC ? activeC.costPerUser * resData.users_affected : backendCost * resData.users_affected
+      );
+      const rawLtvGained = resData.simulated_churn > resData.original_churn && resData.ltv_loss !== undefined
+        ? -resData.ltv_loss
+        : (resData.ltv_saved !== undefined
+          ? resData.ltv_saved
+          : ltv * (churnImprov / 100) * resData.users_affected);
+      const ltvGained = Math.round(rawLtvGained);
       const profitable = ltvGained >= cost;
 
       try {
@@ -361,6 +465,12 @@ export default function WhatIfSandbox({
 
     } catch (e) {
       console.error('Simulation error', e);
+      const detail = e?.response?.data?.detail;
+      setSimError(
+        typeof detail === 'string' && detail.trim()
+          ? detail
+          : 'Could not run What-If simulation right now. Ensure the backend server is awake and retry.'
+      );
     }
     setLoading(false);
   };
@@ -377,13 +487,13 @@ export default function WhatIfSandbox({
   };
 
   const churnImprovement = result ? (result.original_churn - result.simulated_churn) * 100 : 0;
-  const churnOutcome = Math.abs(churnImprovement) < 0.001 
-    ? 'neutral' 
+  const churnOutcome = Math.abs(churnImprovement) < 0.001
+    ? 'neutral'
     : (churnImprovement > 0 ? 'positive' : 'negative');
 
   const segData = segChurn?.find(s => s.segment === segment);
   const avgLTV = Math.round(segData?.est_ltv || (segData?.avg_monetary ? segData.avg_monetary * 3 : 0));
-  const backendCostPerUser = segData?.intervention_cost || 50;
+  const backendCostPerUser = segData?.intervention_cost || 150;
 
   const activePresetOrCampaign = activeCampaign || activePreset;
   // Math.round prevents floating-point artefacts like ₹5,27,567.29 in display
@@ -392,10 +502,17 @@ export default function WhatIfSandbox({
       ? activePresetOrCampaign.costPerUser * (result?.users_affected || 0)
       : backendCostPerUser * (result?.users_affected || 0)
   );
+  const heroRevenueAmount = result
+    ? (churnOutcome === 'negative'
+      ? Math.round(result.revenue_loss || 0)
+      : Math.round(result.revenue_saved || 0))
+    : 0;
   const predictedLTVGained = result
-    ? (result.ltv_saved !== undefined
+    ? (churnOutcome === 'negative' && result.ltv_loss !== undefined
+      ? -Math.round(result.ltv_loss)
+      : (result.ltv_saved !== undefined
         ? Math.round(result.ltv_saved)
-        : Math.round(avgLTV * (churnImprovement / 100) * result.users_affected))
+        : Math.round(avgLTV * (churnImprovement / 100) * result.users_affected)))
     : 0;
   const isProfitable = predictedLTVGained >= interventionCost;
 
@@ -437,18 +554,19 @@ export default function WhatIfSandbox({
         <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.4rem' }}>
           Customer Group
         </label>
-        <select 
-          value={segment} 
+        <select
+          value={segment}
           onChange={e => {
             const newSeg = e.target.value;
             setSegment(newSeg);
             // Clear stale result immediately so old segment's insight isn't shown
             setResult(null);
+            setSimError(null);
             setRoiExplanation(null);
             setAbTest(null);
             if (newSeg) runSimulation(feature, delta, newSeg);
-          }} 
-          className="select-dataset" 
+          }}
+          className="select-dataset"
           style={{ minWidth: '220px' }}
         >
           <option value="">Select Persona...</option>
@@ -601,12 +719,12 @@ export default function WhatIfSandbox({
             <div className="whatif-controls">
               <div className="whatif-control-group">
                 <label>What to Change</label>
-                <select 
-                  value={feature} 
+                <select
+                  value={feature}
                   onChange={e => {
                     setFeature(e.target.value);
                     if (segment) runSimulation(e.target.value, delta, segment);
-                  }} 
+                  }}
                   className="select-dataset"
                 >
                   {datasetFeatures.map(f => (
@@ -618,21 +736,21 @@ export default function WhatIfSandbox({
               </div>
               <div className="whatif-control-group">
                 <label>Change: <strong>{delta > 0 ? '+' : ''}{delta}%</strong></label>
-                <input 
-                  type="range" min={-50} max={100} value={delta} 
+                <input
+                  type="range" min={-50} max={100} value={delta}
                   onChange={e => {
                     setDelta(Number(e.target.value));
                     if (segment) runSimulation(feature, Number(e.target.value), segment);
                   }}
-                  style={{ width: '100%', accentColor: '#6366f1' }} 
+                  style={{ width: '100%', accentColor: '#6366f1' }}
                 />
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: '#596579' }}>
                   <span>-50%</span><span>0%</span><span>+100%</span>
                 </div>
               </div>
-              <button 
-                className="btn-primary" 
-                onClick={() => runSimulation()} 
+              <button
+                className="btn-primary"
+                onClick={() => runSimulation()}
                 disabled={loading || !segment}
                 style={{ height: 'fit-content', alignSelf: 'flex-end' }}
               >
@@ -644,6 +762,24 @@ export default function WhatIfSandbox({
       </AnimatePresence>
 
       {/* Outcome Cards */}
+      {simError && (
+        <div
+          role="alert"
+          style={{
+            marginTop: '1rem',
+            padding: '0.75rem 1rem',
+            borderRadius: '0.5rem',
+            background: 'rgba(190, 18, 60, 0.08)',
+            border: '1px solid rgba(190, 18, 60, 0.28)',
+            color: '#9f1239',
+            fontSize: '0.82rem',
+            fontWeight: 600,
+          }}
+        >
+          {simError}
+        </div>
+      )}
+
       <AnimatePresence>
         {result && (
           <motion.div
@@ -652,11 +788,9 @@ export default function WhatIfSandbox({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
           >
-            <FormulaTooltip 
-              formula={isSummaryData 
-                ? "(Original Churn - Simulated Churn) × Total Segment Spend" 
-                : "(Original Churn - Simulated Churn) × Segment 90-Day Spend (Monetary Velocity × 90)"} 
-              color="#ffffff" 
+            <FormulaTooltip
+              formula="(Original Churn - Simulated Churn) × Segment Exposure (Monetary Velocity × Risk Window, capped at Total Spend)"
+              color="#ffffff"
               title="Revenue Computation"
             >
               <motion.div
@@ -664,28 +798,28 @@ export default function WhatIfSandbox({
                 initial={{ scale: 0.88, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ type: 'spring', stiffness: 260, damping: 22 }}
-                style={{ 
-                  background: churnOutcome === 'positive' 
-                    ? 'linear-gradient(135deg, #10b981, #059669)' 
-                    : (churnOutcome === 'negative' 
-                      ? 'linear-gradient(135deg, #f43f5e, #e11d48)' 
-                      : 'linear-gradient(135deg, #64748b, #475569)'), 
+                style={{
+                  background: churnOutcome === 'positive'
+                    ? 'linear-gradient(135deg, #10b981, #059669)'
+                    : (churnOutcome === 'negative'
+                      ? 'linear-gradient(135deg, #f43f5e, #e11d48)'
+                      : 'linear-gradient(135deg, #64748b, #475569)'),
                   boxShadow: churnOutcome === 'positive'
                     ? '0 8px 32px rgba(16, 185, 129, 0.35)'
                     : (churnOutcome === 'negative'
                       ? '0 8px 32px rgba(244, 63, 94, 0.35)'
                       : '0 8px 32px rgba(100, 116, 139, 0.35)'),
-                  cursor: 'help' 
+                  cursor: 'help'
                 }}
               >
                 <div className="impact-hero-icon">₹</div>
                 <div className="impact-hero-label">
-                  {churnOutcome === 'positive' 
-                    ? 'Estimated Money Saved' 
+                  {churnOutcome === 'positive'
+                    ? 'Estimated Money Saved'
                     : (churnOutcome === 'negative' ? 'Potential Revenue Loss' : 'No Revenue Impact')}
                 </div>
                 <div className="impact-hero-value">
-                  <AnimatedNumber value={result.revenue_saved || 0} prefix="₹" decimals={0} />
+                  <AnimatedNumber value={heroRevenueAmount} prefix="₹" decimals={0} />
                 </div>
                 <div className="impact-hero-sub">
                   {churnOutcome === 'positive'
@@ -718,18 +852,17 @@ export default function WhatIfSandbox({
                 </div>
               </FormulaTooltip>
 
-              <FormulaTooltip 
-                formula="Absolute difference between Original and Simulated churn rates." 
+              <FormulaTooltip
+                formula="Absolute difference between Original and Simulated churn rates."
                 color={churnOutcome === 'positive' ? '#10b981' : (churnOutcome === 'negative' ? '#f43f5e' : '#64748b')}
               >
-                <div 
-                  className={`whatif-card whatif-card--highlight ${
-                    churnOutcome === 'positive' 
-                      ? 'whatif-card--green' 
+                <div
+                  className={`whatif-card whatif-card--highlight ${churnOutcome === 'positive'
+                      ? 'whatif-card--green'
                       : (churnOutcome === 'negative' ? 'whatif-card--red' : '')
-                  }`} 
-                  style={{ 
-                    cursor: 'help', 
+                    }`}
+                  style={{
+                    cursor: 'help',
                     height: '100%',
                     border: churnOutcome === 'neutral' ? '1px solid rgba(100, 116, 139, 0.2)' : undefined,
                     background: churnOutcome === 'neutral' ? 'rgba(100, 116, 139, 0.05)' : undefined
@@ -741,15 +874,15 @@ export default function WhatIfSandbox({
                   <div className="whatif-card-value" style={{ color: churnOutcome === 'positive' ? '#10b981' : (churnOutcome === 'negative' ? '#f43f5e' : '#64748b') }}>
                     <AnimatedNumber value={Math.abs(result.absolute_reduction || churnImprovement)} suffix="%" decimals={1} />
                   </div>
-                  <div style={{ 
-                    fontSize: '0.65rem', 
-                    fontWeight: 800, 
-                    color: churnOutcome === 'positive' ? '#10b981' : (churnOutcome === 'negative' ? '#f43f5e' : '#64748b'), 
-                    marginTop: '0.2rem', 
-                    textTransform: 'uppercase' 
+                  <div style={{
+                    fontSize: '0.65rem',
+                    fontWeight: 800,
+                    color: churnOutcome === 'positive' ? '#10b981' : (churnOutcome === 'negative' ? '#f43f5e' : '#64748b'),
+                    marginTop: '0.2rem',
+                    textTransform: 'uppercase'
                   }}>
-                    {churnOutcome === 'positive' 
-                      ? '▼ Drop (Improved)' 
+                    {churnOutcome === 'positive'
+                      ? '▼ Drop (Improved)'
                       : (churnOutcome === 'negative' ? '▲ Increase (Worsened)' : '▶ No Change (Neutral)')}
                   </div>
                 </div>
@@ -766,10 +899,8 @@ export default function WhatIfSandbox({
             </div>
 
             {/* Retention ROI CAC vs LTV */}
-            <FormulaTooltip 
-              formula={isSummaryData 
-                ? "Net ROI = LTV Saved - Campaign Cost. LTV Saved = Churn Drop × Segment Spend" 
-                : "Net ROI = LTV Saved - Campaign Cost. LTV Saved = Churn Drop × Segment 365-Day Spend (Monetary Velocity × 365)"} 
+            <FormulaTooltip
+              formula="Net ROI = 365-Day LTV Impact - Campaign Cost. LTV Impact = Σ (Churn Delta × Monetary Velocity × 365)"
               color={isProfitable ? '#10b981' : '#f43f5e'}
             >
               <div style={{ marginTop: '1rem', background: 'var(--bg-input)', padding: '1rem', borderRadius: '0.5rem', border: `1px solid ${isProfitable ? 'rgba(16,185,129,0.3)' : 'rgba(244,63,94,0.3)'}`, cursor: 'help' }}>
@@ -783,7 +914,12 @@ export default function WhatIfSandbox({
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                   <span>Total Campaign Cost: <strong style={{ color: '#f43f5e' }}>₹{interventionCost.toLocaleString('en-IN')}</strong></span>
-                  <span>Net LTV Saved: <strong style={{ color: '#10b981' }}>₹{predictedLTVGained.toLocaleString('en-IN')}</strong></span>
+                  <span>
+                    {predictedLTVGained < 0 ? 'Net LTV Impact: ' : 'Net LTV Saved: '}
+                    <strong style={{ color: predictedLTVGained >= 0 ? '#10b981' : '#f43f5e' }}>
+                      {predictedLTVGained < 0 ? `-₹${Math.abs(predictedLTVGained).toLocaleString('en-IN')}` : `₹${predictedLTVGained.toLocaleString('en-IN')}`}
+                    </strong>
+                  </span>
                 </div>
                 <div style={{ marginTop: '0.5rem', fontSize: '0.75rem', fontWeight: 600, color: isProfitable ? '#059669' : '#e11d48' }}>
                   {isProfitable

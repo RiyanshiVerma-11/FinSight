@@ -444,3 +444,68 @@ def test_counterfactual_recomputes_derived_features_and_forecast_cohort_floor():
         assert row["saved"] >= 0.0
 
 
+def test_whatif_bank_aliases_negative_loss_and_recovery_cost_alignment():
+    """Verify simulate_whatif supports banking aliases/loss calculation and aligns recovery/segment costs."""
+    from routers.v1.datasets import _prepare_data_df
+
+    rng = np.random.default_rng(19)
+    rows = []
+    for i in range(60):
+        exited = 1 if i % 3 == 0 else 0
+        rows.append({
+            "CustomerId": 1000 + i,
+            "CreditScore": int(520 if exited else 740),
+            "Geography": "France",
+            "Gender": "Female",
+            "Age": int(48 if exited else 31),
+            "Tenure": int(rng.integers(1, 9)),
+            "Balance": float(120000.0 if exited else 40000.0),
+            "NumOfProducts": 1 if exited else 2,
+            "HasCrCard": 1,
+            "IsActiveMember": 0 if exited else 1,
+            "EstimatedSalary": float(90000.0 + i * 500),
+            "Exited": exited,
+        })
+
+    prepared = _prepare_data_df(pd.DataFrame(rows))
+    eng = AnalyticsEngine()
+    rfm, _ = eng.calculate_rfm(prepared)
+    rfm, _, metrics, _ = eng.predict_churn(prepared, rfm)
+
+    seg = str(rfm["segment"].iloc[0])
+    res_products = eng.simulate_whatif(rfm, seg, "num_of_products", 50)
+    res_balance = eng.simulate_whatif(rfm, seg, "balance", 25)
+    res_credit = eng.simulate_whatif(rfm, seg, "credit_score", -30)
+    assert "error" not in res_products
+    assert "error" not in res_balance
+    assert "error" not in res_credit
+    assert res_credit["revenue_saved"] >= 0.0
+    assert res_credit["revenue_loss"] >= 0.0
+    if res_credit["simulated_churn"] > res_credit["original_churn"]:
+        assert res_credit["revenue_loss"] > 0.0
+        assert res_credit["revenue_saved"] == 0.0
+
+    rec = eng.get_potential_recovery(rfm, metrics)
+    assert rec["addressable_cost"] >= 0.0
+    seg_stats = eng.get_segment_churn(rfm)
+    for item in seg_stats:
+        seg_mean_cost = float(rfm.loc[rfm["segment"] == item["segment"], "intervention_cost"].mean())
+        assert item["intervention_cost"] == pytest.approx(seg_mean_cost, abs=0.05)
+
+
+def test_websocket_stream_requires_token_and_streams_events(api_client):
+    """Verify /stream rejects connections without token and streams JSON with token."""
+    from starlette.websockets import WebSocketDisconnect
+
+    with pytest.raises(WebSocketDisconnect) as exc_info:
+        with api_client.websocket_connect("/stream") as ws:
+            ws.receive_json()
+    assert exc_info.value.code == 4001
+
+    with api_client.websocket_connect("/stream?token=finsight-live") as ws:
+        ev = ws.receive_json()
+        assert "event_type" in ev
+        assert "user_id" in ev
+
+
+

@@ -177,8 +177,15 @@ class AnalyticsEngine:
                     return np.nan_to_num(model.feature_importances_)
                 from sklearn.ensemble import StackingClassifier
                 if isinstance(model, StackingClassifier) and hasattr(model, 'estimators_') and len(model.estimators_) > 0:
-                    if hasattr(model.estimators_[0], 'feature_importances_'):
-                        return np.nan_to_num(model.estimators_[0].feature_importances_)
+                    imp_list = [
+                        np.nan_to_num(est.feature_importances_)
+                        for est in model.estimators_
+                        if hasattr(est, 'feature_importances_')
+                    ]
+                    if imp_list:
+                        avg_imp = np.mean(imp_list, axis=0)
+                        total = float(np.sum(avg_imp))
+                        return avg_imp / total if total > 0 else avg_imp
         # Fallback to neutral importances if model is not suited for importance ranking
         return np.ones(len(self._feature_names)) / max(len(self._feature_names), 1) if self._feature_names else np.array([])
 
@@ -1698,12 +1705,18 @@ class AnalyticsEngine:
         addressable_mask = rfm_df['churn_probability'] >= target_threshold
         addressable_rar = float(np.nan_to_num(rfm_df.loc[addressable_mask, 'revenue_at_risk'].sum()))
         recovery_value = addressable_rar * recovery_efficiency
-        
+        addressable_cost = (
+            float(np.nan_to_num(rfm_df.loc[addressable_mask, 'intervention_cost'].sum()))
+            if 'intervention_cost' in rfm_df.columns
+            else 0.0
+        )
+
         return {
             'value': float(np.nan_to_num(round(recovery_value, 2))),
             'efficiency_pct': round(float(np.nan_to_num(recovery_efficiency * 100)), 1),
             'critical_count': len(at_risk),
             'addressable_count': int(addressable_mask.sum()),
+            'addressable_cost': round(addressable_cost, 2),
             'is_adaptive': bool(max_prob < risk_threshold)
         }
 
@@ -1794,6 +1807,7 @@ class AnalyticsEngine:
         failure_mult=1.0,
         tds_rate_mult=1.0,
         section_mult=1.0,
+        credit_mult=1.0,
     ):
         """Apply intervention deltas and symmetrically recompute dependent RFM/log/ratio/trend features."""
         sim_df = sim_df.copy()
@@ -1816,13 +1830,16 @@ class AnalyticsEngine:
         _scale_col('recency_raw', recency_mult, min_val=0.0)
         _scale_col('frequency', frequency_mult, min_val=1.0)
         _scale_col('frequency_raw', frequency_mult, min_val=1.0)
+        _scale_col('num_of_products', frequency_mult, min_val=1.0)
         _scale_col('monetary', monetary_mult, min_val=0.0)
         _scale_col('monetary_raw', monetary_mult, min_val=0.0)
+        _scale_col('balance', monetary_mult, min_val=0.0)
         _scale_col('tds_amount', monetary_mult, min_val=0.0)
         _scale_col('failure_rate', failure_mult, min_val=0.0, max_val=1.0)
         _scale_col('is_failure', failure_mult, min_val=0.0, max_val=1.0)
         _scale_col('tds_rate', tds_rate_mult, min_val=0.0)
         _scale_col('section_count', section_mult, min_val=0.0)
+        _scale_col('credit_score', credit_mult, min_val=300.0, max_val=900.0)
 
         # Recompute monetary & frequency ratios/velocities
         if (monetary_mult != 1.0 or frequency_mult != 1.0) and {'monetary', 'frequency'}.issubset(sim_df.columns):
@@ -1956,22 +1973,56 @@ class AnalyticsEngine:
             'recency': 'recency',
             'order_delay': 'recency',
             'days_since_last_purchase': 'recency',
+            'days_since_last_payment': 'recency',
+            'days since last payment': 'recency',
+            'recency_deviation': 'recency',
+            'recency deviation': 'recency',
+            'gap vs. usual habit': 'recency',
             'frequency': 'frequency',
             'purchase_frequency': 'frequency',
             'order_count': 'frequency',
+            'transaction_count': 'frequency',
+            'transaction count': 'frequency',
+            'upi_transaction_count': 'frequency',
+            'upi transaction count': 'frequency',
+            'frequency_velocity': 'frequency',
+            'frequency velocity': 'frequency',
+            'transaction_pace': 'frequency',
+            'transaction pace': 'frequency',
+            'num_of_products': 'frequency',
+            'numofproducts': 'frequency',
+            'products': 'frequency',
             'monetary': 'monetary',
             'spending': 'monetary',
             'wallet_share': 'monetary',
             'amount': 'monetary',
+            'balance': 'monetary',
+            'monetary_velocity': 'monetary',
+            'monetary velocity': 'monetary',
+            'avg_basket_value': 'monetary',
+            'avg basket value': 'monetary',
+            'total_spend': 'monetary',
             'failure_rate': 'failure_rate',
             'technical_failures': 'failure_rate',
+            'upi_failure_rate': 'failure_rate',
+            'upi failure rate': 'failure_rate',
+            'payment_failure_rate': 'failure_rate',
+            'payment failure rate': 'failure_rate',
             'tds_rate': 'tds_rate',
             'tax_burden': 'tds_rate',
+            'effective_tds_rate': 'tds_rate',
+            'effective tds rate': 'tds_rate',
             'section_count': 'section_count',
             'tax_diversity': 'section_count',
+            'tds_section_coverage': 'section_count',
+            'tds section coverage': 'section_count',
+            'credit_score': 'credit_score',
+            'creditscore': 'credit_score',
+            'credit rating': 'credit_score',
         }
-        feature_lower = str(feature).strip().lower()
-        feature_key = feature_aliases.get(feature_lower)
+        feature_raw = str(feature).strip().lower()
+        feature_norm = feature_raw.replace('_', ' ')
+        feature_key = feature_aliases.get(feature_raw) or feature_aliases.get(feature_norm)
         if not feature_key:
             return {'error': f'Invalid feature: {feature}'}
 
@@ -1981,7 +2032,6 @@ class AnalyticsEngine:
 
         seg_data = rfm_df[seg_mask].copy()
         original_churn = float(seg_data['churn_probability'].mean())
-        original_revenue_risk = float(seg_data['revenue_at_risk'].sum()) if 'revenue_at_risk' in seg_data.columns else 0.0
 
         # Robust case-insensitive feature mapping
         raw_features = self._feature_columns or (
@@ -2001,6 +2051,7 @@ class AnalyticsEngine:
             'failure_mult': multiplier if feature_key == 'failure_rate' else 1.0,
             'tds_rate_mult': multiplier if feature_key == 'tds_rate' else 1.0,
             'section_mult': multiplier if feature_key == 'section_count' else 1.0,
+            'credit_mult': multiplier if feature_key == 'credit_score' else 1.0,
         }
         sim_data = self._apply_counterfactual_deltas(
             seg_data, rfm_df, np.ones(len(seg_data), dtype=bool), **delta_kwargs
@@ -2015,13 +2066,10 @@ class AnalyticsEngine:
         simulated_churn = float(sim_probs.mean())
         
         # ── Honest Model Output (no heuristic override) ──
-        # If the model predicts no effect or a counter-intuitive effect for a
-        # "positive" intervention, we report that honestly instead of fabricating
-        # a churn reduction. The UI will show a transparency note explaining why.
         model_limitation_note = None
         is_positive_intervention = (
-            (delta_pct > 0 and feature_key in ['monetary', 'frequency', 'section_count']) or 
-            (delta_pct < 0 and feature_key in ['recency', 'failure_rate'])
+            (delta_pct > 0 and feature_key in ['monetary', 'frequency', 'section_count', 'credit_score']) or 
+            (delta_pct < 0 and feature_key in ['recency', 'failure_rate', 'tds_rate'])
         )
         if is_positive_intervention and simulated_churn >= original_churn:
             model_limitation_note = (
@@ -2030,31 +2078,38 @@ class AnalyticsEngine:
                 f"(the model relies more on other features), or when the change magnitude "
                 f"is too small to cross a decision boundary in the tree-based model."
             )
-        
 
-        # ── Business-Grade Revenue Impact ──
-        # Instead of comparing absolute risk (which grows when spend grows), 
-        # we calculate 'Saved Revenue' as the reduction in churn probability 
-        # applied to the original revenue exposure.
-        # This reflects the ACTUAL value of the retention lift.
-        avg_prob_delta = max(0, original_churn - simulated_churn)
-        
-        # We calculate the recovery value based on the domain-specific exposure window and margin
+        # ── Per-User Weighted Revenue Impact ──
+        orig_probs = pd.to_numeric(seg_data['churn_probability'], errors='coerce').fillna(0.0).to_numpy()
+        sim_probs_arr = np.asarray(sim_probs, dtype=float)
+        prob_deltas = orig_probs - sim_probs_arr
+
         window = getattr(self, '_rar_window', 90)
         margin = getattr(self, '_rar_margin', 1.0)
         if 'monetary_velocity' in seg_data.columns:
-            total_baseline_exposure = float((seg_data['monetary_velocity'] * window * margin).sum())
+            user_exposure = (
+                pd.to_numeric(seg_data['monetary_velocity'], errors='coerce').fillna(0.0).to_numpy()
+                * window * margin
+            )
+            if 'monetary' in seg_data.columns:
+                user_cap = pd.to_numeric(seg_data['monetary'], errors='coerce').fillna(0.0).clip(lower=1.0).to_numpy()
+                user_exposure = np.minimum(user_exposure, user_cap)
+            user_ltv_exposure = (
+                pd.to_numeric(seg_data['monetary_velocity'], errors='coerce').fillna(0.0).to_numpy()
+                * 365.0
+            )
         else:
-            total_baseline_exposure = float((seg_data['monetary'] * margin).sum())
-            
-        revenue_saved = total_baseline_exposure * avg_prob_delta
-        
-        # LTV Lift: Historical + (Future Velocity * 365 * Churn Reduction)
-        if 'monetary_velocity' in seg_data.columns:
-            ltv_saved = float((seg_data['monetary_velocity'] * 365 * avg_prob_delta).sum())
-        else:
-            ltv_saved = float((seg_data['monetary'] * avg_prob_delta).sum())
-        
+            user_exposure = pd.to_numeric(seg_data['monetary'], errors='coerce').fillna(0.0).to_numpy() * margin
+            user_ltv_exposure = pd.to_numeric(seg_data['monetary'], errors='coerce').fillna(0.0).to_numpy()
+
+        signed_revenue_delta = float(np.sum(user_exposure * prob_deltas))
+        revenue_saved = float(max(0.0, signed_revenue_delta))
+        revenue_loss = float(max(0.0, -signed_revenue_delta))
+
+        signed_ltv_delta = float(np.sum(user_ltv_exposure * prob_deltas))
+        ltv_saved = float(max(0.0, signed_ltv_delta))
+        ltv_loss = float(max(0.0, -signed_ltv_delta))
+
         # ── Logical Integrity Check ──
         reduction = original_churn - simulated_churn
         reduction_pct = (reduction / max(original_churn, 0.001)) * 100
@@ -2067,26 +2122,23 @@ class AnalyticsEngine:
             'failure_rate': 'Transaction Failure Rate',
             'tds_rate': 'TDS Rate',
             'section_count': 'Tax Section Diversity',
+            'credit_score': 'Credit Score Rating',
         }
         clean_name = str(feature).replace('_', ' ').title() if feature else feature_key
         display_feat_name = feature_display_map.get(feature_key, clean_name)
         if reduction > 0.0001:
             rec = f"A {abs(delta_pct):.0f}% {direction} in {display_feat_name} for '{segment}' could reduce churn by {reduction_pct:.1f}%, protecting ₹{revenue_saved:,.0f} in revenue."
         elif reduction < -0.0001:
-            rec = f"A {abs(delta_pct):.0f}% {direction} in {display_feat_name} for '{segment}' may increase churn by {abs(reduction_pct):.1f}%. Not recommended."
+            rec = f"A {abs(delta_pct):.0f}% {direction} in {display_feat_name} for '{segment}' may increase churn by {abs(reduction_pct):.1f}% (₹{revenue_loss:,.0f} added exposure). Not recommended."
         else:
             rec = f"A {abs(delta_pct):.0f}% {direction} in {display_feat_name} for '{segment}' has no predicted effect on churn. Consider other interventions."
 
         # Evidence for transparency: How important is this feature to the model?
         importances = self.get_feature_importances()
-        # Case-insensitive mapping to ensure we match 'frequency' with 'Frequency' or 'Frequency_Raw'
         feature_importances = {str(f).lower(): v for f, v in zip(raw_features, importances)}
-        
-        # Calculate evidence: sum importance of all columns being modified
         cumulative_importance = sum(feature_importances.get(c.lower(), 0) for c in target_cols)
-        # Handle zero-sum or missing importance gracefully
         if cumulative_importance == 0 and len(importances) > 0:
-            cumulative_importance = 1.0 / len(importances) # Fallback to 1/N
+            cumulative_importance = 1.0 / len(importances)
         
         evidence_pct = round(float(np.nan_to_num(cumulative_importance)) * 100, 1)
 
@@ -2100,6 +2152,7 @@ class AnalyticsEngine:
                 'failure_rate': 'Transaction Failure Rate (%)',
                 'tds_rate': 'TDS Compliance Rate',
                 'section_count': 'Tax Section Diversity',
+                'credit_score': 'Credit Score Rating',
             }.get(feature_key, feature_key),
             'delta_pct': delta_pct,
             'original_churn': original_churn,
@@ -2108,7 +2161,9 @@ class AnalyticsEngine:
             'absolute_reduction': reduction * 100,
             'revenue_protected': revenue_saved,
             'revenue_saved': revenue_saved,
+            'revenue_loss': revenue_loss,
             'ltv_saved': ltv_saved,
+            'ltv_loss': ltv_loss,
             'recommendation': rec,
             'model_evidence_pct': evidence_pct,
             'feature_importance': evidence_pct / 100.0,
@@ -2355,6 +2410,8 @@ class AnalyticsEngine:
         }
         if 'revenue_at_risk' in rfm_df.columns:
             agg_dict['total_revenue_at_risk'] = ('revenue_at_risk', 'sum')
+        if 'intervention_cost' in rfm_df.columns:
+            agg_dict['avg_user_intervention_cost'] = ('intervention_cost', 'mean')
         
         stats_df = rfm_df.groupby('segment').agg(**agg_dict).reset_index()
         
@@ -2375,20 +2432,23 @@ class AnalyticsEngine:
         stats_df['est_ltv'] = stats_df['avg_monetary'] + (stats_df['avg_velocity'] * 365 * (1 - stats_df['avg_churn']))
         
         # ── Data-Driven Unit Economics (Segment Level) ──
-        def seg_cost(row):
-            aov = row['avg_monetary'] / max(row['avg_frequency'], 1)
-            risk = row['avg_churn']
-            
-            base_admin = 5.0
-            if risk > 0.8: var_pct = 0.20
-            elif risk > 0.5: var_pct = 0.10
-            elif risk > 0.2: var_pct = 0.05
-            else: var_pct = 0.02
-            
-            cost = base_admin + (aov * var_pct)
-            return round(float(cost), 2)
-            
-        stats_df['intervention_cost'] = stats_df.apply(seg_cost, axis=1)
+        if 'avg_user_intervention_cost' in stats_df.columns:
+            stats_df['intervention_cost'] = pd.to_numeric(
+                stats_df['avg_user_intervention_cost'], errors='coerce'
+            ).fillna(150.0).round(2)
+            stats_df = stats_df.drop(columns=['avg_user_intervention_cost'])
+        else:
+            def seg_cost(row):
+                aov = row['avg_monetary'] / max(row['avg_frequency'], 1)
+                risk = row['avg_churn']
+                base_ops = 150.0
+                if risk > 0.8: var_pct = 0.25
+                elif risk > 0.5: var_pct = 0.15
+                elif risk > 0.2: var_pct = 0.08
+                else: var_pct = 0.03
+                return round(float(base_ops + (aov * var_pct)), 2)
+
+            stats_df['intervention_cost'] = stats_df.apply(seg_cost, axis=1)
         stats_df['est_ltv'] = stats_df['est_ltv'].round(2)
         stats_df['avg_churn'] = stats_df['avg_churn'].round(4)
         stats_df['is_profitable'] = stats_df['est_ltv'] > (stats_df['avg_monetary'] + stats_df['intervention_cost'])
@@ -2573,42 +2633,6 @@ class AnalyticsEngine:
             'by_segment': by_segment,
             'overall': overall,
         }
-
-    # ────────────────────────────────────────────
-    #  5. Cohort Retention Matrix
-    # ────────────────────────────────────────────
-    def build_cohort_matrix(self, df):
-        """Monthly cohort retention heatmap data."""
-        df = df.copy()
-        df['timestamp'] = pd.to_datetime(df['timestamp'])
-        df['order_month'] = df['timestamp'].dt.to_period('M')
-
-        user_first = df.groupby('user_id')['order_month'].min().reset_index()
-        user_first.columns = ['user_id', 'cohort']
-
-        # ── Defensive Merge ──
-        df = df.loc[:, ~df.columns.duplicated()]
-        df = df.merge(user_first, on='user_id', suffixes=('', '_first'))
-
-        activity = df.groupby(['cohort', 'order_month'])['user_id'].nunique().reset_index()
-        activity.columns = ['cohort', 'order_month', 'active']
-
-        cohort_sizes = user_first.groupby('cohort')['user_id'].nunique().reset_index()
-        cohort_sizes.columns = ['cohort', 'size']
-
-        activity = activity.merge(cohort_sizes, on='cohort', suffixes=('', '_size'))
-        activity['period'] = (activity['order_month'] - activity['cohort']).apply(lambda x: x.n)
-        activity['retention'] = activity['active'] / activity['size']
-
-        pivot = activity.pivot(index='cohort', columns='period', values='retention').fillna(0)
-
-        cohorts = []
-        for cohort in pivot.index:
-            sz = int(cohort_sizes[cohort_sizes['cohort'] == cohort]['size'].values[0])
-            vals = [round(float(v) * 100, 1) for v in pivot.loc[cohort].values[:12]]
-            cohorts.append({'cohort': str(cohort), 'size': sz, 'retention': vals})
-
-        return cohorts
 
     @staticmethod
     def _format_feature_unit(display_feat, is_tenure=False):

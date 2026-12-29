@@ -75,11 +75,15 @@ class WhatIfResponse(BaseModel):
     absolute_reduction: float
     revenue_saved: float
     revenue_protected: float
+    revenue_loss: float = 0.0
     ltv_saved: float
+    ltv_loss: float = 0.0
     recommendation: str
     users_affected: int
     model_evidence_pct: float
     feature_importance: float
+    feature_display: Optional[str] = None
+    model_limitation_note: Optional[str] = None
 
 
 class ModelVersionInfo(BaseModel):

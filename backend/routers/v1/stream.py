@@ -3,6 +3,8 @@ import logging
 import asyncio
 import collections
 import time
+from jose import JWTError, jwt
+from core.auth import AUTH_ENABLED, JWT_SECRET, JWT_ALGORITHM
 from services.data_generator import generate_event
 
 logger = logging.getLogger(__name__)
@@ -27,6 +29,17 @@ async def websocket_stream(websocket: WebSocket):
         # According to RFC6455, we close with a custom policy status code
         await websocket.close(code=4001)
         return
+
+    if AUTH_ENABLED:
+        try:
+            payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+            if not payload.get("sub"):
+                await websocket.close(code=4001)
+                return
+        except JWTError:
+            logger.warning(f"🔌 WebSocket connection rejected from {client_ip} - invalid JWT")
+            await websocket.close(code=4001)
+            return
         
     # 2. Limit to 5 concurrent connections per IP
     async with ip_lock:

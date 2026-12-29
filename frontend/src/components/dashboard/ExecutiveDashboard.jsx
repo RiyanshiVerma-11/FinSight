@@ -173,9 +173,11 @@ export default function ExecutiveDashboard({
     : (segmentsByRevenue[0]?.high_risk_count || topRiskSeg?.high_risk_count || s?.metrics?.total_high_risk_users || 0);
 
   const { nudgeCostTotal, roiMultiple, netProtected } = useMemo(() => {
+    const backendCost = Number(s?.potential_recovery?.addressable_cost || 0);
     const users = data?.users || [];
     const flagged = users.filter((u) => (u.churn_probability || 0) >= thresholds.high);
-    const totalCost = flagged.reduce((sum, u) => sum + Number(u.intervention_cost || 0), 0);
+    const fallbackCost = flagged.reduce((sum, u) => sum + Number(u.intervention_cost || 0), 0);
+    const totalCost = backendCost > 0 ? backendCost : fallbackCost;
     if (totalCost > 0 && potentialSaved > 0) {
       return {
         nudgeCostTotal: totalCost,
@@ -184,7 +186,7 @@ export default function ExecutiveDashboard({
       };
     }
     return { nudgeCostTotal: 0, roiMultiple: null, netProtected: potentialSaved };
-  }, [data?.users, thresholds.high, potentialSaved]);
+  }, [s?.potential_recovery?.addressable_cost, data?.users, thresholds.high, potentialSaved]);
 
   const priorityAccounts = useMemo(() => {
     const users = data?.users || [];

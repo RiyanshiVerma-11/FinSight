@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Radio, Zap, AlertTriangle, LogIn, LogOut, CreditCard, HeadphonesIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -29,31 +29,71 @@ export default function LiveTicker() {
   const [events, setEvents] = useState([]);
   const [connected, setConnected] = useState(false);
   const [active, setActive] = useState(false);
+  const [streamError, setStreamError] = useState(null);
   const wsRef = useRef(null);
+  const manualCloseRef = useRef(false);
 
   const connect = () => {
+    manualCloseRef.current = true;
     if (wsRef.current) wsRef.current.close();
-    const ws = new WebSocket(`${WS_URL}/stream`);
-    ws.onopen = () => setConnected(true);
-    ws.onclose = () => setConnected(false);
-    ws.onerror = () => setConnected(false);
+    manualCloseRef.current = false;
+    setStreamError(null);
+
+    let token = 'finsight-live';
+    try {
+      const stored = window.localStorage?.getItem('finsight_token');
+      if (stored) token = stored;
+    } catch {
+      // Keep default token when storage is unavailable
+    }
+
+    const ws = new WebSocket(`${WS_URL}/stream?token=${encodeURIComponent(token)}`);
+    ws.onopen = () => {
+      setConnected(true);
+      setStreamError(null);
+    };
+    ws.onclose = (evt) => {
+      setConnected(false);
+      setActive(false);
+      if (manualCloseRef.current) return;
+      if (evt?.code === 4001) {
+        setStreamError('Live stream unauthorized: sign in or provide a valid session token.');
+      } else if (evt?.code === 4002) {
+        setStreamError('Too many active stream connections from this network.');
+      } else if (evt?.code && evt.code !== 1000) {
+        setStreamError('Live stream disconnected. Backend may be waking up — click Start Stream to retry.');
+      }
+    };
+    ws.onerror = () => {
+      setConnected(false);
+      if (!manualCloseRef.current) {
+        setStreamError('Unable to connect to live stream right now. Ensure the backend server is running.');
+      }
+    };
     ws.onmessage = (msg) => {
       try {
         const ev = JSON.parse(msg.data);
         setEvents(prev => [ev, ...prev].slice(0, 20));
-      } catch {}
+      } catch {
+        // Ignore malformed event payloads
+      }
     };
     wsRef.current = ws;
     setActive(true);
   };
 
   const disconnect = () => {
-    if (wsRef.current) wsRef.current.close();
+    manualCloseRef.current = true;
+    if (wsRef.current) wsRef.current.close(1000, 'User stopped stream');
     setActive(false);
     setConnected(false);
+    setStreamError(null);
   };
 
-  useEffect(() => () => { if (wsRef.current) wsRef.current.close(); }, []);
+  useEffect(() => () => {
+    manualCloseRef.current = true;
+    if (wsRef.current) wsRef.current.close(1000, 'Component unmounted');
+  }, []);
 
   return (
     <div>
@@ -68,7 +108,25 @@ export default function LiveTicker() {
         </button>
       </div>
 
-      {!active && events.length === 0 && (
+      {streamError && (
+        <div
+          role="alert"
+          style={{
+            marginBottom: '0.75rem',
+            padding: '0.6rem 0.85rem',
+            borderRadius: '8px',
+            background: 'rgba(190,18,60,0.08)',
+            border: '1px solid rgba(190,18,60,0.25)',
+            color: '#9f1239',
+            fontSize: '0.8rem',
+            fontWeight: 600,
+          }}
+        >
+          {streamError}
+        </div>
+      )}
+
+      {!active && events.length === 0 && !streamError && (
         <p style={{ color: '#596579', fontSize: '0.85rem', textAlign: 'center', padding: '0.75rem' }}>
           Click "Start Stream" to simulate real-time fintech events
         </p>

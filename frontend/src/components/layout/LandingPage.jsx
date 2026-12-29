@@ -8,6 +8,7 @@ import {
   ChevronDown, ChevronUp, Sparkles, DollarSign, IndianRupee, Target,
   Layers, ShieldCheck, HelpCircle, Server, RefreshCw
 } from 'lucide-react';
+import { APP_VERSION } from '../../utils/constants';
 
 export default function LandingPage({ onLaunchDashboard }) {
   const [activeInfoTab, setActiveInfoTab] = useState('data'); // 'data' | 'math'
@@ -205,7 +206,7 @@ export default function LandingPage({ onLaunchDashboard }) {
               fontSize: '0.68rem', fontWeight: 800, background: 'rgba(99, 102, 241, 0.1)',
               color: 'var(--primary)', padding: '0.15rem 0.45rem', borderRadius: '1rem', marginLeft: '0.4rem'
             }}>
-              v2.4 Enterprise
+              {APP_VERSION} Enterprise
             </span>
           </div>
         </div>

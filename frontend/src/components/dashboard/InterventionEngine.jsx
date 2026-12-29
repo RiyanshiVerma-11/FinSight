@@ -5,16 +5,22 @@ import { Target, Zap, RefreshCw, TrendingUp, ShieldAlert, CheckCircle2, Info } f
 import FormulaTooltip from '../ui/FormulaTooltip';
 import { PERSONA_DEFINITIONS, SEGMENT_COLORS } from '../../utils/constants';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+let API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+if (API_URL && !API_URL.startsWith('http')) {
+  API_URL = `https://${API_URL}`;
+}
 
 export default function InterventionEngine({ segments, segChurn, metrics, domain }) {
   const segmentList = segments ? Object.entries(segments) : [];
   const [interventions, setInterventions] = useState(null);
   const [loading, setLoading] = useState(false);
   const [source, setSource] = useState('');
+  const [fetchError, setFetchError] = useState(null);
+  const [approvedAll, setApprovedAll] = useState(false);
 
   const fetchInterventions = async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const r = await axios.get(`${API_URL}/interventions`);
       setInterventions(r.data.interventions || []);
@@ -22,6 +28,7 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
     } catch (e) {
       console.error('Interventions fetch failed:', e);
       setInterventions(null);
+      setFetchError('Using built-in rules (live backend interventions unavailable right now).');
     }
     setLoading(false);
   };
@@ -55,6 +62,11 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
       </div>
 
       <div className="intervention-table-wrap" style={{ border: '1px solid var(--border)', borderRadius: '16px', overflow: 'hidden', background: '#fff' }}>
+        {fetchError && (
+          <div style={{ padding: '0.55rem 0.9rem', background: 'rgba(245, 158, 11, 0.08)', borderBottom: '1px solid rgba(245, 158, 11, 0.25)', fontSize: '0.76rem', color: '#92400e', fontWeight: 600 }}>
+            {fetchError}
+          </div>
+        )}
         <table className="intervention-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: '#f8fafc', borderBottom: '1px solid var(--border)' }}>
@@ -83,8 +95,11 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
               const dynIntervention = interventions?.find(item => item.segment === seg || item.persona === seg);
               const churnPct = segData ? (segData.avg_churn * 100).toFixed(1) : '—';
               
-              const estLtv = Math.round(segData?.est_ltv || 1000);
-              const cost = Math.round(segData?.intervention_cost || 100);
+              const estLtv = Math.round(segData?.est_ltv ?? 1000);
+              const cost = Math.round(segData?.intervention_cost ?? 150);
+              const atRiskAmount = segData?.total_revenue_at_risk !== undefined
+                ? Number(segData.total_revenue_at_risk)
+                : ((segData?.avg_churn || 0) * estLtv * (count || 0));
               const isProfitable = segData?.is_profitable ?? (estLtv > cost);
               const roiColor = isProfitable ? '#10b981' : '#f43f5e';
               const personaName = PERSONA_DEFINITIONS[seg]?.label || seg;
@@ -151,7 +166,7 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
                        <div>
                           <div style={{ fontSize: '0.85rem', color: '#1e293b', fontWeight: 700 }}>{problem}</div>
                           <div style={{ fontSize: '0.75rem', color: '#596579', fontWeight: 600, marginTop: '0.1rem' }}>
-                             At risk: ₹{((segData?.avg_churn || 0) * estLtv * (count || 0)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                             At risk: ₹{atRiskAmount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                           </div>
                        </div>
                     </div>
@@ -207,8 +222,21 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
                <strong>AI Strategy:</strong> These recommendations are generated dynamically based on real-time model analysis and market sensitivity.
             </div>
          </div>
-         <button style={{ background: '#1e293b', color: '#fff', border: 'none', padding: '0.6rem 1.25rem', borderRadius: '10px', fontSize: '0.8rem', fontWeight: 800, cursor: 'pointer' }}>
-            Approve All Actions
+         <button
+           type="button"
+           onClick={() => setApprovedAll((prev) => !prev)}
+           style={{
+             background: approvedAll ? '#047857' : '#1e293b',
+             color: '#fff',
+             border: 'none',
+             padding: '0.6rem 1.25rem',
+             borderRadius: '10px',
+             fontSize: '0.8rem',
+             fontWeight: 800,
+             cursor: 'pointer'
+           }}
+         >
+           {approvedAll ? `✓ Approved (${segmentList.length} Groups)` : 'Approve All Actions'}
          </button>
       </div>
     </div>

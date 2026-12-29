@@ -1,7 +1,8 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import InterventionEngine from '../src/components/dashboard/InterventionEngine.jsx';
+import LiveTicker from '../src/components/dashboard/LiveTicker.jsx';
 import axios from 'axios';
 
 vi.mock('axios');
@@ -92,5 +93,39 @@ describe('InterventionEngine', () => {
     );
     const elements = await screen.findAllByText(/UnknownSegmentXYZ/i);
     expect(elements.length).toBeGreaterThan(0);
+  });
+
+  it('uses segment total_revenue_at_risk and toggles Approve All Actions button', async () => {
+    render(
+      <InterventionEngine
+        segments={{ 'At Risk': 10 }}
+        segChurn={[{ segment: 'At Risk', avg_churn: 0.5, total_revenue_at_risk: 45000, est_ltv: 99999 }]}
+      />
+    );
+    expect(await screen.findByText(/At risk: ₹45,000/i)).toBeInTheDocument();
+    const approveBtn = screen.getByRole('button', { name: /Approve All Actions/i });
+    fireEvent.click(approveBtn);
+    expect(screen.getByRole('button', { name: /Approved \(1 Groups\)/i })).toBeInTheDocument();
+  });
+
+  it('connects LiveTicker WebSocket with query token parameter', () => {
+    const sockets = [];
+    const OriginalWebSocket = globalThis.WebSocket;
+    globalThis.WebSocket = class MockWebSocket {
+      constructor(url) {
+        sockets.push(url);
+        this.url = url;
+      }
+      close() {}
+    };
+
+    try {
+      render(<LiveTicker />);
+      fireEvent.click(screen.getByRole('button', { name: /Start Stream/i }));
+      expect(sockets.length).toBe(1);
+      expect(sockets[0]).toContain('/stream?token=');
+    } finally {
+      globalThis.WebSocket = OriginalWebSocket;
+    }
   });
 });
