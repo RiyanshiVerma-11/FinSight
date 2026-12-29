@@ -7,6 +7,7 @@ export default function SimulationTab({
   s,
   users = [],
   segChurn,
+  datasetKey,
   setGlobalSimResult,
   fetchLlmHypotheses,
   llmLoading,
@@ -36,11 +37,10 @@ export default function SimulationTab({
             segChurn={segChurn}
             domain={s?.domain}
             topDrivers={s?.top_drivers}
-            featureNames={s?.feature_names}
             s={s}
+            datasetKey={datasetKey || s?.dataset_key}
             onSimulationResult={setGlobalSimResult}
             hypotheses={llmHypotheses?.hypotheses || s?.hypotheses}
-            isSummaryData={s?.is_summary_data}
           />
         </Section>
       </div>
@@ -53,6 +53,7 @@ export default function SimulationTab({
             segChurn={segChurn}
             metrics={s?.metrics}
             domain={s?.domain}
+            datasetKey={datasetKey || s?.dataset_key}
           />
         </Section>
       </div>

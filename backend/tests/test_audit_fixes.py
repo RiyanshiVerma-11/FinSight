@@ -508,4 +508,69 @@ def test_websocket_stream_requires_token_and_streams_events(api_client):
         assert "user_id" in ev
 
 
+def test_active_dataset_state_and_whatif_dataset_isolation(api_client):
+    """Verify state.set_active_key persists across requests and /whatif scopes to requested dataset_key."""
+    import state
+
+    state.set_active_key("upi_transactions.csv")
+    assert state.get_active_key() == "upi_transactions.csv"
+
+    r_tax = api_client.get("/analyze-local?filename=tax_form26as_style.csv")
+    assert r_tax.status_code == 200
+    assert state.get_active_key() == "tax_form26as_style.csv"
+
+    r_upi = api_client.get("/demo-data")
+    assert r_upi.status_code == 200
+    upi_summary = r_upi.json()["summary"]
+    assert upi_summary.get("domain") == "upi"
+    assert state.get_active_key() == "upi_transactions.csv"
+
+    # Explicit UPI What-If including failure_rate must use UPI user counts, not Tax's
+    r_wi = api_client.post("/whatif", json={
+        "segment": "At Risk",
+        "feature": "failure_rate",
+        "delta_pct": -50,
+        "dataset_key": "upi_transactions.csv",
+    })
+    assert r_wi.status_code == 200, r_wi.text
+    assert r_wi.json()["users_affected"] == upi_summary["segments"]["At Risk"]
+
+
+def test_hypothesis_skips_composite_and_driver_labels_stay_unique():
+    """Verify generate_hypotheses skips composite interaction columns and driver labels don't collide."""
+    eng = AnalyticsEngine()
+    eng._domain = "tax"
+    raw_pairs = [
+        ("recency", 0.25),
+        ("recency_x_ipi", 0.20),
+        ("monetary_x_frequency", 0.18),
+        ("frequency", 0.15),
+    ]
+    shap_data = [
+        {"feature": f, "importance": float(v), "direction": "increases_churn"}
+        for f, v in raw_pairs
+    ]
+    mapped = eng._map_to_fintech_drivers(raw_pairs, shap_data)
+    names = [d["feature"] for d in mapped]
+    assert len(names) == len(set(names))
+    assert "Overdue Habit Score" in names
+    assert "Spend × Frequency Value" in names
+
+    rfm_df = pd.DataFrame({
+        "user_id": [f"u{i}" for i in range(20)],
+        "recency": [40.0] * 10 + [5.0] * 10,
+        "frequency": [2.0] * 10 + [8.0] * 10,
+        "monetary": [50000.0] * 10 + [100000.0] * 10,
+        "monetary_x_frequency": [900000.0] * 20,
+        "recency_x_ipi": [300.0] * 20,
+        "churn_probability": [0.8] * 10 + [0.1] * 10,
+        "segment": ["At Risk"] * 10 + ["Champions"] * 10,
+        "domain": ["tax"] * 20,
+    })
+    hyps = eng.generate_hypotheses(mapped, rfm_df)
+    joined = " ".join(h["hypothesis"] for h in hyps)
+    assert "900000" not in joined
+
+
+
 

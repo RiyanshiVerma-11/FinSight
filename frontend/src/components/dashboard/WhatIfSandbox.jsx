@@ -295,7 +295,7 @@ function AnimatedNumber({ value, prefix = '', suffix = '', decimals = 0 }) {
 }
 
 export default function WhatIfSandbox({
-  segments, segChurn, domain, topDrivers, s,
+  segments, segChurn, domain, topDrivers, s, datasetKey,
   onSimulationResult, hypotheses
 }) {
   const [segment, setSegment] = useState('');
@@ -312,6 +312,17 @@ export default function WhatIfSandbox({
 
   const segmentNames = useMemo(() => segments ? Object.keys(segments) : [], [segments]);
   const currentDomain = (domain || s?.domain || 'generic').toLowerCase();
+  const activeDatasetKey = datasetKey || s?.dataset_key || '';
+
+  useEffect(() => {
+    setResult(null);
+    setSimError(null);
+    setRoiExplanation(null);
+    setAbTest(null);
+    setActivePreset(null);
+    setActiveCampaign(null);
+    setSegment('');
+  }, [activeDatasetKey, currentDomain]);
 
   // Dynamic Dataset-Aware Feature Extraction (strictly mapped to simulatable levers)
   const datasetFeatures = useMemo(() => {
@@ -384,7 +395,11 @@ export default function WhatIfSandbox({
   const campaigns = DEFAULT_CAMPAIGNS;
 
   const targetSegmentOrSegment = (pSeg) => {
-    return segmentNames.includes(pSeg) ? pSeg : (segment || segmentNames[0] || '');
+    if (segmentNames.includes(pSeg)) return pSeg;
+    if (segment && segmentNames.includes(segment)) return segment;
+    if (pSeg === 'Needs Attention' && segmentNames.includes('About to Sleep')) return 'About to Sleep';
+    if (pSeg === 'Needs Attention' && segmentNames.includes('At Risk')) return 'At Risk';
+    return segmentNames[0] || '';
   };
 
   const selectPreset = (preset) => {
@@ -394,7 +409,7 @@ export default function WhatIfSandbox({
     if (targetSeg) setSegment(targetSeg);
     setFeature(preset.feature);
     setDelta(preset.delta);
-    runSimulation(preset.feature, preset.delta, targetSeg);
+    runSimulation(preset.feature, preset.delta, targetSeg, preset);
   };
 
   const selectCampaign = (campaign) => {
@@ -404,7 +419,7 @@ export default function WhatIfSandbox({
     setDelta(campaign.delta);
   };
 
-  const runSimulation = async (overrideFeature, overrideDelta, overrideSegment) => {
+  const runSimulation = async (overrideFeature, overrideDelta, overrideSegment, overrideAction) => {
     const sName = overrideSegment !== undefined ? overrideSegment : segment;
     if (!sName) return;
     setLoading(true);
@@ -414,19 +429,21 @@ export default function WhatIfSandbox({
     const d = overrideDelta !== undefined ? overrideDelta : delta;
 
     try {
-      const r = await axios.post(`${API_URL}/whatif`, { segment: sName, feature: f, delta_pct: d });
+      const payload = { segment: sName, feature: f, delta_pct: d };
+      if (activeDatasetKey) payload.dataset_key = activeDatasetKey;
+      const r = await axios.post(`${API_URL}/whatif`, payload);
       const resData = r.data;
       setResult(resData);
       if (onSimulationResult) onSimulationResult(resData);
       setAbTest(null);
 
-      // Compute ROI metrics consistent with the Retention ROI card below
+      // Compute ROI metrics using the exact action context active for this simulation
       const churnImprov = (resData.original_churn - resData.simulated_churn) * 100;
       const sData = segChurn?.find(s => s.segment === sName);
       const ltv = Math.round(sData?.est_ltv || (sData?.avg_monetary ? sData.avg_monetary * 3 : 0));
       const backendCost = sData?.intervention_cost || 150;
 
-      const activeC = activeCampaign || activePreset;
+      const activeC = overrideAction !== undefined ? overrideAction : (activeCampaign || activePreset);
       const cost = Math.round(
         activeC ? activeC.costPerUser * resData.users_affected : backendCost * resData.users_affected
       );
@@ -435,7 +452,8 @@ export default function WhatIfSandbox({
         : (resData.ltv_saved !== undefined
           ? resData.ltv_saved
           : ltv * (churnImprov / 100) * resData.users_affected);
-      const ltvGained = Math.round(rawLtvGained);
+      const roundedLtv = Math.round(rawLtvGained);
+      const ltvGained = Object.is(roundedLtv, -0) || roundedLtv === 0 ? 0 : roundedLtv;
       const profitable = ltvGained >= cost;
 
       try {
@@ -507,13 +525,15 @@ export default function WhatIfSandbox({
       ? Math.round(result.revenue_loss || 0)
       : Math.round(result.revenue_saved || 0))
     : 0;
-  const predictedLTVGained = result
+  const rawPredictedLtv = result
     ? (churnOutcome === 'negative' && result.ltv_loss !== undefined
       ? -Math.round(result.ltv_loss)
       : (result.ltv_saved !== undefined
         ? Math.round(result.ltv_saved)
         : Math.round(avgLTV * (churnImprovement / 100) * result.users_affected)))
     : 0;
+  const predictedLTVGained = Object.is(rawPredictedLtv, -0) || rawPredictedLtv === 0 ? 0 : rawPredictedLtv;
+  const netReturnAfterCost = predictedLTVGained - interventionCost;
   const isProfitable = predictedLTVGained >= interventionCost;
 
   return (
@@ -539,7 +559,11 @@ export default function WhatIfSandbox({
           </button>
           <button
             className={`whatif-mode-btn ${mode === 'manual' ? 'active' : ''}`}
-            onClick={() => setMode('manual')}
+            onClick={() => {
+              setMode('manual');
+              setActivePreset(null);
+              setActiveCampaign(null);
+            }}
           >
             Manual
           </button>
@@ -650,9 +674,14 @@ export default function WhatIfSandbox({
                       <div className="campaign-card-label" style={{ fontSize: '0.88rem', fontWeight: 800, marginBottom: '0.25rem' }}>{p.title}</div>
 
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', margin: '0.4rem 0 0.5rem' }}>
-                        <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.1rem 0.35rem', borderRadius: '4px', background: 'rgba(245,158,11,0.08)', color: '#d97706', border: '1px solid rgba(245,158,11,0.15)' }}>
-                          Target: {PERSONA_DEFINITIONS[p.segment]?.label || p.segment}
-                        </span>
+                        {(() => {
+                          const resolvedSeg = targetSegmentOrSegment(p.segment) || p.segment;
+                          return (
+                            <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.1rem 0.35rem', borderRadius: '4px', background: 'rgba(245,158,11,0.08)', color: '#d97706', border: '1px solid rgba(245,158,11,0.15)' }}>
+                              Target: {PERSONA_DEFINITIONS[resolvedSeg]?.label || resolvedSeg}
+                            </span>
+                          );
+                        })()}
                         <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.1rem 0.35rem', borderRadius: '4px', background: 'rgba(16,185,129,0.08)', color: '#059669', border: '1px solid rgba(16,185,129,0.15)' }}>
                           {FEATURE_LABEL_MAP[p.feature] || p.feature} {p.delta > 0 ? '+' : ''}{p.delta}%
                         </span>
@@ -706,7 +735,7 @@ export default function WhatIfSandbox({
             <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem', alignItems: 'center' }}>
               <button
                 className="btn-primary"
-                onClick={() => activeCampaign && runSimulation(activeCampaign.feature, activeCampaign.delta)}
+                onClick={() => activeCampaign && runSimulation(activeCampaign.feature, activeCampaign.delta, undefined, activeCampaign)}
                 disabled={loading || !segment || !activeCampaign}
                 style={{ flex: 1 }}
               >
@@ -723,7 +752,9 @@ export default function WhatIfSandbox({
                   value={feature}
                   onChange={e => {
                     setFeature(e.target.value);
-                    if (segment) runSimulation(e.target.value, delta, segment);
+                    setActivePreset(null);
+                    setActiveCampaign(null);
+                    if (segment) runSimulation(e.target.value, delta, segment, null);
                   }}
                   className="select-dataset"
                 >
@@ -740,7 +771,9 @@ export default function WhatIfSandbox({
                   type="range" min={-50} max={100} value={delta}
                   onChange={e => {
                     setDelta(Number(e.target.value));
-                    if (segment) runSimulation(feature, Number(e.target.value), segment);
+                    setActivePreset(null);
+                    setActiveCampaign(null);
+                    if (segment) runSimulation(feature, Number(e.target.value), segment, null);
                   }}
                   style={{ width: '100%', accentColor: '#6366f1' }}
                 />
@@ -750,7 +783,11 @@ export default function WhatIfSandbox({
               </div>
               <button
                 className="btn-primary"
-                onClick={() => runSimulation()}
+                onClick={() => {
+                  setActivePreset(null);
+                  setActiveCampaign(null);
+                  runSimulation(feature, delta, segment, null);
+                }}
                 disabled={loading || !segment}
                 style={{ height: 'fit-content', alignSelf: 'flex-end' }}
               >
@@ -816,7 +853,9 @@ export default function WhatIfSandbox({
                 <div className="impact-hero-label">
                   {churnOutcome === 'positive'
                     ? 'Estimated Money Saved'
-                    : (churnOutcome === 'negative' ? 'Potential Revenue Loss' : 'No Revenue Impact')}
+                    : (churnOutcome === 'negative'
+                      ? (heroRevenueAmount > 0 ? 'Potential Revenue Loss' : 'Spend-Weighted Exposure Flat')
+                      : 'No Revenue Impact')}
                 </div>
                 <div className="impact-hero-value">
                   <AnimatedNumber value={heroRevenueAmount} prefix="₹" decimals={0} />
@@ -825,7 +864,9 @@ export default function WhatIfSandbox({
                   {churnOutcome === 'positive'
                     ? `with this intervention · ${result.users_affected} users protected`
                     : (churnOutcome === 'negative'
-                      ? `due to churn increase · ${result.users_affected} users at higher risk`
+                      ? (heroRevenueAmount > 0
+                        ? `due to churn increase · ${result.users_affected} users at higher risk`
+                        : `high-spend accounts held steady despite +${Math.abs(churnImprovement).toFixed(1)}% avg risk`)
                       : `no predicted change in churn for ${result.users_affected} users`
                     )}
                 </div>
@@ -912,12 +953,17 @@ export default function WhatIfSandbox({
                     {isProfitable ? 'HIGH ROI' : 'LOW ROI / NON-PROFITABLE'}
                   </span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                   <span>Total Campaign Cost: <strong style={{ color: '#f43f5e' }}>₹{interventionCost.toLocaleString('en-IN')}</strong></span>
                   <span>
-                    {predictedLTVGained < 0 ? 'Net LTV Impact: ' : 'Net LTV Saved: '}
+                    {predictedLTVGained < 0 ? '365d LTV Impact: ' : '365d LTV Saved: '}
                     <strong style={{ color: predictedLTVGained >= 0 ? '#10b981' : '#f43f5e' }}>
                       {predictedLTVGained < 0 ? `-₹${Math.abs(predictedLTVGained).toLocaleString('en-IN')}` : `₹${predictedLTVGained.toLocaleString('en-IN')}`}
+                    </strong>
+                  </span>
+                  <span>
+                    Net Return: <strong style={{ color: netReturnAfterCost >= 0 ? '#10b981' : '#f43f5e' }}>
+                      {netReturnAfterCost < 0 ? `-₹${Math.abs(netReturnAfterCost).toLocaleString('en-IN')}` : `₹${netReturnAfterCost.toLocaleString('en-IN')}`}
                     </strong>
                   </span>
                 </div>

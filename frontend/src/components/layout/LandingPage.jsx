@@ -186,7 +186,7 @@ export default function LandingPage({ onLaunchDashboard }) {
 
   return (
     <div className="landing-page-wrapper" style={{ maxWidth: '1280px', margin: '0 auto', padding: '0 1.25rem 4rem' }}>
-      
+
       {/* STICKY GLASSMORPHIC NAVBAR */}
       <header className="landing-navbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -220,15 +220,15 @@ export default function LandingPage({ onLaunchDashboard }) {
         </ul>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <button 
-            className="btn-outline" 
+          <button
+            className="btn-outline"
             onClick={onLaunchDashboard}
             style={{ fontSize: '0.85rem', padding: '0.5rem 1rem' }}
           >
             Demo Mode
           </button>
-          <button 
-            className="btn-primary" 
+          <button
+            className="btn-primary"
             onClick={onLaunchDashboard}
             style={{ fontSize: '0.85rem', padding: '0.5rem 1.25rem' }}
           >
@@ -238,7 +238,7 @@ export default function LandingPage({ onLaunchDashboard }) {
       </header>
 
       {/* HERO SECTION */}
-      <motion.div 
+      <motion.div
         variants={containerVariants}
         initial="hidden"
         animate="visible"
@@ -264,13 +264,13 @@ export default function LandingPage({ onLaunchDashboard }) {
           <Sparkles size={16} /> ✦ Next-Gen Retention & Revenue Protection for FinTech ✦
         </motion.div>
 
-        <motion.h1 
+        <motion.h1
           variants={itemVariants}
-          style={{ 
-            fontSize: '3.6rem', 
-            fontWeight: 900, 
-            lineHeight: 1.1, 
-            letterSpacing: '-0.03em', 
+          style={{
+            fontSize: '3.6rem',
+            fontWeight: 900,
+            lineHeight: 1.1,
+            letterSpacing: '-0.03em',
             marginBottom: '1.5rem',
             color: 'var(--text-primary)'
           }}
@@ -281,12 +281,12 @@ export default function LandingPage({ onLaunchDashboard }) {
           </span>
         </motion.h1>
 
-        <motion.p 
+        <motion.p
           variants={itemVariants}
-          style={{ 
-            fontSize: '1.25rem', 
-            color: 'var(--text-secondary)', 
-            maxWidth: '780px', 
+          style={{
+            fontSize: '1.25rem',
+            color: 'var(--text-secondary)',
+            maxWidth: '780px',
             margin: '0 auto 2.5rem',
             lineHeight: 1.6
           }}
@@ -295,27 +295,27 @@ export default function LandingPage({ onLaunchDashboard }) {
         </motion.p>
 
         <motion.div variants={itemVariants} style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap', marginBottom: '3.5rem' }}>
-          <button 
-            className="btn-primary" 
+          <button
+            className="btn-primary"
             onClick={onLaunchDashboard}
-            style={{ 
-              padding: '0.9rem 2.25rem', 
-              fontSize: '1rem', 
-              borderRadius: 'var(--radius-lg)', 
+            style={{
+              padding: '0.9rem 2.25rem',
+              fontSize: '1rem',
+              borderRadius: 'var(--radius-lg)',
               fontWeight: 700,
               boxShadow: '0 10px 25px rgba(99, 102, 241, 0.3)'
             }}
           >
             <PlayCircle size={20} /> Launch FinSight Platform <ArrowRight size={18} />
           </button>
-          <button 
+          <button
             className="btn-outline"
             onClick={() => scrollToSection('roi-calculator')}
-            style={{ 
-              padding: '0.9rem 1.75rem', 
-              fontSize: '1rem', 
+            style={{
+              padding: '0.9rem 1.75rem',
+              fontSize: '1rem',
               borderRadius: 'var(--radius-lg)',
-              fontWeight: 600 
+              fontWeight: 600
             }}
           >
             <Calculator size={18} /> Calculate ROI & Impact
@@ -333,7 +333,7 @@ export default function LandingPage({ onLaunchDashboard }) {
                   <div className="window-dot" style={{ background: '#10b981' }} />
                 </div>
                 <span style={{ fontSize: '0.8rem', color: '#94a3b8', fontFamily: 'monospace' }}>
-                  finsight-analytics-engine // live_portfolio_v2.4
+                  finsight-analytics-engine // live_portfolio_{APP_VERSION}
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(16, 185, 129, 0.15)', padding: '0.2rem 0.6rem', borderRadius: '1rem', color: '#10b981', fontSize: '0.75rem', fontWeight: 700 }}>
@@ -477,9 +477,9 @@ export default function LandingPage({ onLaunchDashboard }) {
                 <span>Monthly Active Users (MAU):</span>
                 <span style={{ color: 'var(--primary)', fontSize: '1.05rem' }}>{mau.toLocaleString('en-IN')}</span>
               </div>
-              <input 
-                type="range" min="2000" max="250000" step="1000" 
-                value={mau} onChange={(e) => setMau(Number(e.target.value))} 
+              <input
+                type="range" min="2000" max="250000" step="1000"
+                value={mau} onChange={(e) => setMau(Number(e.target.value))}
                 className="roi-slider"
               />
             </div>
@@ -489,9 +489,9 @@ export default function LandingPage({ onLaunchDashboard }) {
                 <span>Average Monthly Spend / ARPU (₹):</span>
                 <span style={{ color: 'var(--primary)', fontSize: '1.05rem' }}>₹{arpu.toLocaleString('en-IN')}</span>
               </div>
-              <input 
-                type="range" min="10" max="500" step="5" 
-                value={arpu} onChange={(e) => setArpu(Number(e.target.value))} 
+              <input
+                type="range" min="10" max="500" step="5"
+                value={arpu} onChange={(e) => setArpu(Number(e.target.value))}
                 className="roi-slider"
               />
             </div>
@@ -501,9 +501,9 @@ export default function LandingPage({ onLaunchDashboard }) {
                 <span>Current Monthly Churn Rate (%):</span>
                 <span style={{ color: 'var(--accent-rose)', fontSize: '1.05rem' }}>{churnRate}%</span>
               </div>
-              <input 
-                type="range" min="1.0" max="10.0" step="0.5" 
-                value={churnRate} onChange={(e) => setChurnRate(Number(e.target.value))} 
+              <input
+                type="range" min="1.0" max="10.0" step="0.5"
+                value={churnRate} onChange={(e) => setChurnRate(Number(e.target.value))}
                 className="roi-slider"
               />
             </div>
@@ -513,9 +513,9 @@ export default function LandingPage({ onLaunchDashboard }) {
                 <span>Target FinSight Churn Reduction (%):</span>
                 <span style={{ color: 'var(--accent-emerald)', fontSize: '1.05rem' }}>{reductionRate}%</span>
               </div>
-              <input 
-                type="range" min="10" max="50" step="5" 
-                value={reductionRate} onChange={(e) => setReductionRate(Number(e.target.value))} 
+              <input
+                type="range" min="10" max="50" step="5"
+                value={reductionRate} onChange={(e) => setReductionRate(Number(e.target.value))}
                 className="roi-slider"
               />
             </div>
@@ -547,7 +547,7 @@ export default function LandingPage({ onLaunchDashboard }) {
               </div>
             </div>
 
-            <button 
+            <button
               className="btn-primary"
               onClick={onLaunchDashboard}
               style={{ width: '100%', marginTop: '1.75rem', justifyContent: 'center', padding: '0.85rem' }}
@@ -560,10 +560,10 @@ export default function LandingPage({ onLaunchDashboard }) {
 
       {/* DYNAMIC TABBED PANEL: SCHEMAS & MATH ENGINE */}
       <div id="schemas" style={{ marginBottom: '6rem', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-2xl)', boxShadow: 'var(--shadow-md)', overflow: 'hidden' }}>
-        
+
         {/* Navigation Tabs Header */}
         <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', background: 'rgba(99, 102, 241, 0.02)' }}>
-          <button 
+          <button
             onClick={() => setActiveInfoTab('data')}
             style={{
               flex: 1,
@@ -584,7 +584,7 @@ export default function LandingPage({ onLaunchDashboard }) {
           >
             <FileSpreadsheet size={20} /> Supported Import Data & Schemas
           </button>
-          <button 
+          <button
             id="math-engine"
             onClick={() => setActiveInfoTab('math')}
             style={{
@@ -612,10 +612,10 @@ export default function LandingPage({ onLaunchDashboard }) {
         <div style={{ padding: '2.5rem' }}>
           <AnimatePresence mode="wait">
             {activeInfoTab === 'data' ? (
-              <motion.div 
-                key="data-tab" 
-                initial={{ opacity: 0, y: 10 }} 
-                animate={{ opacity: 1, y: 0 }} 
+              <motion.div
+                key="data-tab"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.2 }}
               >
@@ -630,12 +630,12 @@ export default function LandingPage({ onLaunchDashboard }) {
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
                   {schemas.map((s) => (
-                    <div 
-                      key={s.id} 
-                      style={{ 
-                        background: 'var(--bg-body)', 
-                        borderRadius: 'var(--radius-lg)', 
-                        padding: '1.75rem', 
+                    <div
+                      key={s.id}
+                      style={{
+                        background: 'var(--bg-body)',
+                        borderRadius: 'var(--radius-lg)',
+                        padding: '1.75rem',
                         border: '1px solid var(--border)',
                         display: 'grid',
                         gridTemplateColumns: '70px 1fr',
@@ -656,7 +656,7 @@ export default function LandingPage({ onLaunchDashboard }) {
                         <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', marginBottom: '0.85rem', lineHeight: 1.5 }}>
                           {s.description}
                         </p>
-                        
+
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', fontSize: '0.85rem', marginBottom: '1rem' }}>
                           <div>
                             <strong style={{ color: 'var(--text-primary)' }}>Required Column Triggers:</strong>
@@ -687,10 +687,10 @@ export default function LandingPage({ onLaunchDashboard }) {
                 </div>
               </motion.div>
             ) : (
-              <motion.div 
-                key="math-tab" 
-                initial={{ opacity: 0, y: 10 }} 
-                animate={{ opacity: 1, y: 0 }} 
+              <motion.div
+                key="math-tab"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.2 }}
               >
@@ -705,11 +705,11 @@ export default function LandingPage({ onLaunchDashboard }) {
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.75rem' }}>
                   {mathFormulas.map((f, idx) => (
-                    <div 
-                      key={idx} 
-                      style={{ 
-                        borderLeft: '4px solid var(--primary)', 
-                        paddingLeft: '1.5rem', 
+                    <div
+                      key={idx}
+                      style={{
+                        borderLeft: '4px solid var(--primary)',
+                        paddingLeft: '1.5rem',
                         background: 'rgba(99, 102, 241, 0.02)',
                         padding: '1.25rem 1.5rem',
                         borderRadius: '0 0.75rem 0.75rem 0',
@@ -720,11 +720,11 @@ export default function LandingPage({ onLaunchDashboard }) {
                       <h4 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
                         {f.title}
                       </h4>
-                      <div 
-                        style={{ 
-                          fontFamily: 'monospace', 
-                          fontWeight: 700, 
-                          color: 'var(--primary-dark)', 
+                      <div
+                        style={{
+                          fontFamily: 'monospace',
+                          fontWeight: 700,
+                          color: 'var(--primary-dark)',
                           fontSize: '0.95rem',
                           background: 'rgba(99, 102, 241, 0.06)',
                           padding: '0.5rem 0.85rem',
@@ -740,10 +740,10 @@ export default function LandingPage({ onLaunchDashboard }) {
                         {f.explanation}
                       </p>
                       {f.why && (
-                        <p style={{ 
-                          color: 'var(--primary)', 
-                          fontSize: '0.85rem', 
-                          lineHeight: 1.5, 
+                        <p style={{
+                          color: 'var(--primary)',
+                          fontSize: '0.85rem',
+                          lineHeight: 1.5,
                           padding: '0.5rem 0.75rem',
                           background: 'rgba(99, 102, 241, 0.08)',
                           borderRadius: 'var(--radius-sm)',
@@ -843,7 +843,7 @@ export default function LandingPage({ onLaunchDashboard }) {
             const isOpen = activeFaq === idx;
             return (
               <div key={idx}>
-                <button 
+                <button
                   className={`faq-question-btn ${isOpen ? 'active' : ''}`}
                   onClick={() => setActiveFaq(isOpen ? null : idx)}
                 >
@@ -878,7 +878,7 @@ export default function LandingPage({ onLaunchDashboard }) {
           Experience the full FinSight platform with built-in sample datasets or upload your own transaction logs in seconds.
         </p>
         <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-          <button 
+          <button
             onClick={onLaunchDashboard}
             style={{
               background: '#ffffff',

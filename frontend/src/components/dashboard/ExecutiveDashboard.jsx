@@ -513,7 +513,7 @@ export default function ExecutiveDashboard({
               </ResponsiveContainer>
             </div>
             <div style={{ flex: 1, minWidth: '140px', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              {enrichedSegments.slice(0, 6).map((seg, i) => {
+              {enrichedSegments.map((seg, i) => {
                 const active = selectedSegment === seg.segment;
                 return (
                   <button
@@ -556,7 +556,7 @@ export default function ExecutiveDashboard({
         <div>
           <h2 style={{ margin: '0 0 0.65rem', fontWeight: 800, fontSize: '0.96rem', color: '#0f172a' }}>Risk Health by Group</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-            {segmentsByChurn.slice(0, 6).map((seg, i) => {
+            {segmentsByChurn.map((seg, i) => {
               const badge = statusBadgeStyle(seg.status);
               const active = selectedSegment === seg.segment;
               return (

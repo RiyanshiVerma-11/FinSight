@@ -13,6 +13,7 @@ class WhatIfRequest(BaseModel):
     segment: str = Field(..., description="Target segment name (e.g., 'At Risk', 'Champions')")
     feature: str = Field(..., description="Feature to modify: 'recency', 'frequency', or 'monetary'")
     delta_pct: float = Field(..., ge=-100, le=500, description="Percentage change to apply (-100 to +500)")
+    dataset_key: Optional[str] = Field(default=None, description="Optional dataset cache key matching active UI context")
 
 class ROIExplainRequest(BaseModel):
     segment: str

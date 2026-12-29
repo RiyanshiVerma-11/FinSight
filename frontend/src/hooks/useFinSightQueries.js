@@ -82,8 +82,11 @@ export const useAnalytics = (datasetName, options = {}) => {
 
 export const useLlmHypotheses = (options) => {
   return useMutation({
-    mutationFn: async () => {
-      const { data } = await axios.get(`${API_URL}/llm-hypotheses`);
+    mutationFn: async (datasetKey) => {
+      const url = datasetKey
+        ? `${API_URL}/llm-hypotheses?dataset=${encodeURIComponent(datasetKey)}`
+        : `${API_URL}/llm-hypotheses`;
+      const { data } = await axios.get(url);
       return data;
     },
     ...options

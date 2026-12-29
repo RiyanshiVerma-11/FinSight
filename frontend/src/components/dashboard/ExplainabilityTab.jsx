@@ -32,28 +32,28 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
             Red bars pushing right raise the chance a customer leaves. Green bars pushing left help keep them coming back. Longer bars matter more.
           </p>
-          <div className="chart-wrapper">
+          <div className="chart-wrapper" style={{ height: Math.max(320, Math.min((shapData || []).length, 12) * 30) }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
-                data={shapData.slice(0, 15).map(s => {
-                  const isIncrease = s.direction === 'increases_churn';
+                data={(shapData || []).slice(0, 12).map(item => {
+                  const isIncrease = item.direction === 'increases_churn';
                   return {
-                    ...s,
-                    shap_val: isIncrease ? Math.abs(s.importance || 0) : -Math.abs(s.importance || 0)
+                    ...item,
+                    shap_val: isIncrease ? Math.abs(item.importance || 0) : -Math.abs(item.importance || 0)
                   };
                 })}
                 layout="vertical"
-                margin={{ left: 20, right: 30 }}
+                margin={{ left: 10, right: 24 }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} vertical={true} />
                 <XAxis type="number" tick={{ fontSize: 11 }} axisLine={false} />
-                <YAxis type="category" dataKey="feature" width={160} tickFormatter={formatFeatureName} tick={{ fontSize: 11, fill: '#334155', fontWeight: 700 }} axisLine={false} tickLine={false} />
+                <YAxis type="category" dataKey="feature" interval={0} width={185} tickFormatter={formatFeatureName} tick={{ fontSize: 11, fill: '#334155', fontWeight: 700 }} axisLine={false} tickLine={false} />
                 <Tooltip content={<CustomTooltip />} />
                 <Bar dataKey="shap_val" radius={[0, 4, 4, 0]}>
-                  {shapData.slice(0, 15).map((s, i) => (
+                  {(shapData || []).slice(0, 12).map((item, i) => (
                     <Cell
                       key={i}
-                      fill={s.direction === 'increases_churn' ? '#f43f5e' : '#10b981'}
+                      fill={item.direction === 'increases_churn' ? '#f43f5e' : '#10b981'}
                     />
                   ))}
                 </Bar>

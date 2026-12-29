@@ -21,7 +21,7 @@ export default function ActionPlanSection({
       label: 'Who to Contact',
       accent: '#b45309',
       value: friendlySegment,
-      detail: `${priorityRiskCount} customers need attention first.`
+      detail: `${priorityRiskCount} ${priorityRiskCount === 1 ? 'customer needs' : 'customers need'} attention first.`
     },
     {
       num: '2',

@@ -10,19 +10,23 @@ if (API_URL && !API_URL.startsWith('http')) {
   API_URL = `https://${API_URL}`;
 }
 
-export default function InterventionEngine({ segments, segChurn, metrics, domain }) {
+export default function InterventionEngine({ segments, segChurn, domain, datasetKey }) {
   const segmentList = segments ? Object.entries(segments) : [];
   const [interventions, setInterventions] = useState(null);
   const [loading, setLoading] = useState(false);
   const [source, setSource] = useState('');
   const [fetchError, setFetchError] = useState(null);
   const [approvedAll, setApprovedAll] = useState(false);
+  const activeDatasetKey = datasetKey || '';
 
   const fetchInterventions = async () => {
     setLoading(true);
     setFetchError(null);
     try {
-      const r = await axios.get(`${API_URL}/interventions`);
+      const url = activeDatasetKey
+        ? `${API_URL}/interventions?dataset=${encodeURIComponent(activeDatasetKey)}`
+        : `${API_URL}/interventions`;
+      const r = await axios.get(url);
       setInterventions(r.data.interventions || []);
       setSource(r.data.source || 'rule_based');
     } catch (e) {
@@ -34,25 +38,48 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
   };
 
   useEffect(() => {
-    fetchInterventions();
-  }, []);
+    let cancelled = false;
+    const load = async () => {
+      setLoading(true);
+      setFetchError(null);
+      try {
+        const url = activeDatasetKey
+          ? `${API_URL}/interventions?dataset=${encodeURIComponent(activeDatasetKey)}`
+          : `${API_URL}/interventions`;
+        const r = await axios.get(url);
+        if (!cancelled) {
+          setInterventions(r.data.interventions || []);
+          setSource(r.data.source || 'rule_based');
+        }
+      } catch (e) {
+        console.error('Interventions fetch failed:', e);
+        if (!cancelled) {
+          setInterventions(null);
+          setFetchError('Using built-in rules (live backend interventions unavailable right now).');
+        }
+      }
+      if (!cancelled) setLoading(false);
+    };
+    load();
+    return () => { cancelled = true; };
+  }, [domain, activeDatasetKey, segments]);
 
   return (
     <div style={{ padding: '0.5rem' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
         <div style={{ background: 'rgba(245,158,11,0.1)', padding: '0.5rem', borderRadius: '10px' }}>
-           <Zap size={24} style={{ color: '#f59e0b' }} />
+          <Zap size={24} style={{ color: '#f59e0b' }} />
         </div>
         <div>
           <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>Cost &amp; Return Planner</h2>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-             <span style={{
-               fontSize: '0.68rem', fontWeight: 700,
-               background: source === 'llm' ? '#4338ca' : '#f1f5f9',
-               color: source === 'llm' ? '#fff' : '#475569', padding: '0.14rem 0.5rem', borderRadius: '999px',
-               border: source === 'llm' ? 'none' : '1px solid #cbd5e1'
-             }}>{source === 'llm' ? 'AI-Assisted' : 'Auto-Calculated'}</span>
-             <span style={{ fontSize: '0.75rem', color: '#596579', fontWeight: 500 }}>Budget adjusts automatically to customer value.</span>
+            <span style={{
+              fontSize: '0.68rem', fontWeight: 700,
+              background: source === 'llm' ? '#4338ca' : '#f1f5f9',
+              color: source === 'llm' ? '#fff' : '#475569', padding: '0.14rem 0.5rem', borderRadius: '999px',
+              border: source === 'llm' ? 'none' : '1px solid #cbd5e1'
+            }}>{source === 'llm' ? 'AI-Assisted' : 'Auto-Calculated'}</span>
+            <span style={{ fontSize: '0.75rem', color: '#596579', fontWeight: 500 }}>Budget adjusts automatically to customer value.</span>
           </div>
         </div>
         <button className="btn-outline" onClick={fetchInterventions} disabled={loading}
@@ -94,7 +121,7 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
               const segData = segChurn?.find(s => s.segment === seg);
               const dynIntervention = interventions?.find(item => item.segment === seg || item.persona === seg);
               const churnPct = segData ? (segData.avg_churn * 100).toFixed(1) : '—';
-              
+
               const estLtv = Math.round(segData?.est_ltv ?? 1000);
               const cost = Math.round(segData?.intervention_cost ?? 150);
               const atRiskAmount = segData?.total_revenue_at_risk !== undefined
@@ -106,33 +133,33 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
 
               // Segment-aware fallback problem description
               const SEGMENT_PROBLEM_MAP = {
-                'Champions':      churnPct !== '—' ? `Stable (${churnPct}%) — protect & grow` : 'Stable — protect & grow',
-                'Loyalists':      churnPct !== '—' ? `Stable (${churnPct}%) but growth opportunity` : 'Stable but growth opportunity',
-                'Promising':      churnPct !== '—' ? `Rising (${churnPct}%) — needs nurture` : 'Rising — needs nurture',
-                'At Risk':        churnPct !== '—' ? `High churn risk (${churnPct}%) — urgent` : 'High churn risk — urgent',
-                'Hibernating':    churnPct !== '—' ? `Dormant (${churnPct}%) — re-engage needed` : 'Dormant — re-engage needed',
-                'Needs Attention':churnPct !== '—' ? `Irregular (${churnPct}%) — friction present` : 'Irregular — friction present',
-                'New':            churnPct !== '—' ? `Early (${churnPct}%) — onboarding phase` : 'Early — onboarding phase',
+                'Champions': churnPct !== '—' ? `Stable (${churnPct}%) — protect & grow` : 'Stable — protect & grow',
+                'Loyalists': churnPct !== '—' ? `Stable (${churnPct}%) but growth opportunity` : 'Stable but growth opportunity',
+                'Promising': churnPct !== '—' ? `Rising (${churnPct}%) — needs nurture` : 'Rising — needs nurture',
+                'At Risk': churnPct !== '—' ? `High churn risk (${churnPct}%) — urgent` : 'High churn risk — urgent',
+                'Hibernating': churnPct !== '—' ? `Dormant (${churnPct}%) — re-engage needed` : 'Dormant — re-engage needed',
+                'Needs Attention': churnPct !== '—' ? `Irregular (${churnPct}%) — friction present` : 'Irregular — friction present',
+                'New': churnPct !== '—' ? `Early (${churnPct}%) — onboarding phase` : 'Early — onboarding phase',
               };
               const SEGMENT_ACTION_MAP = {
-                'Champions':       'VIP concierge + exclusive reward tier',
-                'Loyalists':       'Loyalty tier upgrade + cross-sell premium products',
-                'Promising':       'Onboarding nudge + early loyalty reward',
-                'At Risk':         'Urgent win-back offer + personalised outreach',
-                'Hibernating':     'High-value re-engagement incentive campaign',
+                'Champions': 'VIP concierge + exclusive reward tier',
+                'Loyalists': 'Loyalty tier upgrade + cross-sell premium products',
+                'Promising': 'Onboarding nudge + early loyalty reward',
+                'At Risk': 'Urgent win-back offer + personalised outreach',
+                'Hibernating': 'High-value re-engagement incentive campaign',
                 'Needs Attention': 'Friction audit + targeted UX improvement',
-                'New':             'Second-purchase incentive + guided onboarding',
+                'New': 'Second-purchase incentive + guided onboarding',
               };
               const problem = dynIntervention?.problem
                 || (segData?.avg_churn > 0.4
-                      ? `Urgent: ${churnPct}% may leave`
-                      : segData?.avg_churn > 0.2
-                        ? `Watch: ${churnPct}% may leave`
-                        : (SEGMENT_PROBLEM_MAP[seg] || `Healthy (${churnPct}% risk)`));
+                  ? `Urgent: ${churnPct}% may leave`
+                  : segData?.avg_churn > 0.2
+                    ? `Watch: ${churnPct}% may leave`
+                    : (SEGMENT_PROBLEM_MAP[seg] || `Healthy (${churnPct}% risk)`));
               let action = dynIntervention?.action
                 || (isProfitable
-                      ? (SEGMENT_ACTION_MAP[seg] || 'Targeted retention campaign')
-                      : 'Minimize Loss / Debt Recovery');
+                  ? (SEGMENT_ACTION_MAP[seg] || 'Targeted retention campaign')
+                  : 'Minimize Loss / Debt Recovery');
               const interventionColor = SEGMENT_COLORS[seg] || '#6366f1';
 
               return (
@@ -156,19 +183,19 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
                   </td>
                   <td style={{ padding: '1.25rem 1rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                       <span style={{ fontWeight: 800, color: '#1e293b', fontSize: '0.95rem' }}>{count?.toLocaleString()}</span>
-                       <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600 }}>Profiles</span>
+                      <span style={{ fontWeight: 800, color: '#1e293b', fontSize: '0.95rem' }}>{count?.toLocaleString()}</span>
+                      <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600 }}>Profiles</span>
                     </div>
                   </td>
                   <td style={{ padding: '1.25rem 1rem' }}>
                     <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
-                       <ShieldAlert size={14} style={{ color: segData?.avg_churn > 0.5 ? '#f43f5e' : '#f59e0b', marginTop: '0.2rem' }} />
-                       <div>
-                          <div style={{ fontSize: '0.85rem', color: '#1e293b', fontWeight: 700 }}>{problem}</div>
-                          <div style={{ fontSize: '0.75rem', color: '#596579', fontWeight: 600, marginTop: '0.1rem' }}>
-                             At risk: ₹{atRiskAmount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                          </div>
-                       </div>
+                      <ShieldAlert size={14} style={{ color: segData?.avg_churn > 0.5 ? '#f43f5e' : '#f59e0b', marginTop: '0.2rem' }} />
+                      <div>
+                        <div style={{ fontSize: '0.85rem', color: '#1e293b', fontWeight: 700 }}>{problem}</div>
+                        <div style={{ fontSize: '0.75rem', color: '#596579', fontWeight: 600, marginTop: '0.1rem' }}>
+                          At risk: ₹{atRiskAmount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                        </div>
+                      </div>
                     </div>
                   </td>
                   <td style={{ padding: '1.25rem 1rem' }}>
@@ -214,30 +241,30 @@ export default function InterventionEngine({ segments, segChurn, metrics, domain
           </tbody>
         </table>
       </div>
-      
+
       <div style={{ marginTop: '1.5rem', padding: '1.25rem', background: '#f8fafc', borderRadius: '14px', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <Info size={18} color="#6366f1" />
-            <div style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 600 }}>
-               <strong>AI Strategy:</strong> These recommendations are generated dynamically based on real-time model analysis and market sensitivity.
-            </div>
-         </div>
-         <button
-           type="button"
-           onClick={() => setApprovedAll((prev) => !prev)}
-           style={{
-             background: approvedAll ? '#047857' : '#1e293b',
-             color: '#fff',
-             border: 'none',
-             padding: '0.6rem 1.25rem',
-             borderRadius: '10px',
-             fontSize: '0.8rem',
-             fontWeight: 800,
-             cursor: 'pointer'
-           }}
-         >
-           {approvedAll ? `✓ Approved (${segmentList.length} Groups)` : 'Approve All Actions'}
-         </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <Info size={18} color="#6366f1" />
+          <div style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 600 }}>
+            <strong>AI Strategy:</strong> These recommendations are generated dynamically based on real-time model analysis and market sensitivity.
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setApprovedAll((prev) => !prev)}
+          style={{
+            background: approvedAll ? '#047857' : '#1e293b',
+            color: '#fff',
+            border: 'none',
+            padding: '0.6rem 1.25rem',
+            borderRadius: '10px',
+            fontSize: '0.8rem',
+            fontWeight: 800,
+            cursor: 'pointer'
+          }}
+        >
+          {approvedAll ? `✓ Approved (${segmentList.length} Groups)` : 'Approve All Actions'}
+        </button>
       </div>
     </div>
   );

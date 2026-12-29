@@ -172,7 +172,7 @@ export default function OverviewTab({
       <section className="open-kpi-strip" style={{ gridColumn: 'span 12' }} aria-label="Session summary metrics">
         {[
           { label: 'Total Customers', value: s?.total_users?.toLocaleString() || '0', note: 'All unique accounts checked', color: '#0f172a', icon: Users, logic: 'Total unique customers in your uploaded data.' },
-          { label: 'Overall Money Risk', value: `${churnPct}%`, note: 'Weighted by customer spend', color: '#be123c', icon: AlertTriangle, logic: 'Bigger spenders count more toward this leaving-risk score.' },
+          { label: 'Overall Money Risk', value: s?.avg_churn_risk != null ? formatMetricPct(s.avg_churn_risk) : `${churnPct}%`, note: 'Weighted by customer spend', color: '#be123c', icon: AlertTriangle, logic: 'Bigger spenders count more toward this leaving-risk score.' },
           { label: 'Prediction Accuracy', value: formatMetricPct(s?.metrics?.accuracy), note: `Overall quality: ${formatMetricPct(s?.metrics?.roc_auc)}`, color: '#0369a1', icon: Target, logic: 'How often the tool predicted correctly on unseen data.' },
           { label: 'Money at Risk', value: formatCurrency(rar?.total || 0), note: `${segChurn?.length || 0} customer groups`, color: '#b45309', icon: DollarSign, logic: 'Estimated revenue at risk over the next 90 days.' },
         ].map((kpi, i) => (

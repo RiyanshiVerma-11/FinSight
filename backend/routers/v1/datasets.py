@@ -838,6 +838,7 @@ def _process_dataframe(df: pd.DataFrame, cache_key: str = "_default") -> dict:
         "potential_recovery": potential_recovery,
         "forecast": forecast_data,
         "domain": eng._domain or "generic",
+        "dataset_key": cache_key,
         "model_info": {
             "name": best_model,
             "n_estimators": getattr(eng._raw_model, 'n_estimators', 100),
@@ -942,55 +943,110 @@ async def list_datasets():
         details.append({"name": f, "description": desc})
     return {"datasets": files, "dataset_details": details}
 
-@router.get("/analyze-local")
-async def analyze_local(filename: str = Query(...)):
-    if filename in state._results_cache:
-        logger.info(f"⚡ Serving '{filename}' from cache")
-        state.set_active_key(filename)
-        return state._results_cache[filename]
-    if filename == "all": return await _analyze_all_live()
+async def _ensure_dataset_engine(filename: str) -> dict | None:
+    """Ensure both _results_cache and _engine_cache hold the requested local dataset."""
+    with state._cache_lock:
+        if filename in state._results_cache and filename in state._engine_cache:
+            _ = state._engine_cache[filename]
+            res = state._results_cache[filename]
+            if isinstance(res, dict) and isinstance(res.get("summary"), dict):
+                res["summary"]["dataset_key"] = filename
+            state.set_active_key(filename)
+            return res
+
     file_path = os.path.join(state.DATASET_DIR, filename)
-    if not os.path.exists(file_path): raise HTTPException(status_code=404, detail=f"Not found: {filename}")
+    if not os.path.exists(file_path):
+        return None
+
     df = _read_file(file_path)
     df = _prepare_data_df(df)
     required = ['user_id', 'timestamp', 'amount']
-    if not all(c in df.columns for c in required): raise HTTPException(status_code=400, detail=f"Missing columns. Found: {list(df.columns)}")
+    if not all(c in df.columns for c in required):
+        raise HTTPException(status_code=400, detail=f"Missing columns. Found: {list(df.columns)}")
+
     result = await asyncio.get_running_loop().run_in_executor(
         _ml_executor, _process_dataframe, df, filename
     )
-    state._results_cache[filename] = result
-    state.set_active_key(filename)
+    with state._cache_lock:
+        state._results_cache[filename] = result
+        state._processing_status[filename] = "ready"
+        state.set_active_key(filename)
     return result
+
+@router.get("/analyze-local")
+async def analyze_local(filename: str = Query(...)):
+    if filename == "all":
+        return await _analyze_all_live()
+    ensured = await _ensure_dataset_engine(filename)
+    if ensured is not None:
+        logger.info(f"⚡ Serving '{filename}' with synchronized ML engine cache")
+        return ensured
+    raise HTTPException(status_code=404, detail=f"Not found: {filename}")
 
 @router.get("/demo-data")
 async def get_default_data():
+    files = []
+    if os.path.exists(state.DATASET_DIR):
+        files = [f for f in os.listdir(state.DATASET_DIR) if f.endswith(('.csv', '.xlsx'))]
+        files.sort(key=lambda x: 0 if 'upi' in x.lower() else 1)
+
+    if files:
+        fname = files[0]
+        with state._cache_lock:
+            if fname in state._results_cache and fname in state._engine_cache:
+                _ = state._engine_cache[fname]
+                res = state._results_cache[fname]
+                if isinstance(res, dict) and isinstance(res.get("summary"), dict):
+                    res["summary"]["dataset_key"] = fname
+                logger.info(f"⚡ Serving default dataset '{fname}' from cache")
+                state.set_active_key(fname)
+                return res
+
+        if state._processing_status.get(fname) == "processing":
+            for _ in range(2):
+                with state._cache_lock:
+                    if fname in state._results_cache and fname in state._engine_cache and state._processing_status.get(fname) == "ready":
+                        res = state._results_cache[fname]
+                        if isinstance(res, dict) and isinstance(res.get("summary"), dict):
+                            res["summary"]["dataset_key"] = fname
+                        state.set_active_key(fname)
+                        return res
+                await asyncio.sleep(1)
+
+        if state._processing_status.get(fname) != "failed":
+            ensured = await _ensure_dataset_engine(fname)
+            if ensured is not None:
+                return ensured
+
     with state._cache_lock:
-        ready_keys = [k for k, v in state._processing_status.items() if v == "ready" and k in state._results_cache]
+        ready_keys = [
+            k for k, v in state._processing_status.items()
+            if v == "ready" and k in state._results_cache and k in state._engine_cache
+        ]
         if ready_keys:
             ready_keys.sort(key=lambda x: 0 if 'upi' in x.lower() else 1)
             first_key = ready_keys[0]
+            _ = state._engine_cache[first_key]
+            res = state._results_cache[first_key]
+            if isinstance(res, dict) and isinstance(res.get("summary"), dict):
+                res["summary"]["dataset_key"] = first_key
             logger.info(f"⚡ Serving ready dataset '{first_key}' from cache")
             state.set_active_key(first_key)
-            return state._results_cache[first_key]
-    files = [f for f in os.listdir(state.DATASET_DIR) if f.endswith(('.csv', '.xlsx'))]
-    files.sort(key=lambda x: 0 if 'upi' in x.lower() else 1)
-    if files:
-        fname = files[0]
-        for _ in range(2):
-            with state._cache_lock:
-                if fname in state._results_cache and state._processing_status.get(fname) == "ready":
-                    state.set_active_key(fname)
-                    return state._results_cache[fname]
-            await asyncio.sleep(1)
+            return res
+
     synthetic_key = "synthetic_demo"
-    if synthetic_key in state._results_cache:
+    if synthetic_key in state._results_cache and synthetic_key in state._engine_cache:
+        res = state._results_cache[synthetic_key]
+        if isinstance(res, dict) and isinstance(res.get("summary"), dict):
+            res["summary"]["dataset_key"] = synthetic_key
         state.set_active_key(synthetic_key)
-        return state._results_cache[synthetic_key]
+        return res
     logger.warning("⚠️ Real datasets not ready. Serving deterministic synthetic demo dataset.")
     demo_df = _build_synthetic_demo_df()
     loop = asyncio.get_running_loop()
     result = await loop.run_in_executor(_ml_executor, _process_dataframe, demo_df, synthetic_key)
     result["summary"]["is_synthetic_demo"] = True
+    result["summary"]["dataset_key"] = synthetic_key
     result["summary"]["source_note"] = "Serving fallback synthetic data while background engine warms up."
     with state._cache_lock: state._results_cache[synthetic_key] = result
     state.set_active_key(synthetic_key)

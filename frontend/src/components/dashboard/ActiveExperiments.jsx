@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { FlaskConical, Beaker, Play, CheckCircle, Clock, Zap, TrendingUp, Users, ExternalLink, Check, RefreshCw } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -51,95 +52,109 @@ export default function ActiveExperiments({ hypotheses, segments, metrics, onNav
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-      <AnimatePresence>
-        {activeExperiment && (() => {
-          const m = getDynamicMetrics(activeExperiment);
-          return (
-            <motion.div 
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(15,23,42,0.85)', backdropFilter: 'blur(8px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
-              onClick={() => setActiveExperiment(null)}
-            >
-              <motion.div 
-                initial={{ scale: 0.95, opacity: 0, y: 20 }} animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ scale: 0.95, opacity: 0, y: 20 }}
-                style={{ background: 'var(--bg-card)', padding: '2.5rem', borderRadius: '24px', maxWidth: '600px', width: '100%', maxHeight: '90vh', overflowY: 'auto', border: '1px solid var(--border)', boxShadow: '0 25px 50px rgba(0,0,0,0.5)' }}
-                onClick={e => e.stopPropagation()}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {activeExperiment && (() => {
+            const m = getDynamicMetrics(activeExperiment);
+            return (
+              <motion.div
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.72)', backdropFilter: 'blur(6px)', zIndex: 10050, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}
+                onClick={() => setActiveExperiment(null)}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem' }}>
-                  <div>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#6366f1', background: 'rgba(99,102,241,0.1)', padding: '0.3rem 0.75rem', borderRadius: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                      {activeExperiment.driver || 'Behavioral Target'}
-                    </span>
-                    <h2 style={{ margin: '1rem 0 0 0', fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)' }}>{activeExperiment.title || 'Test Idea'}</h2>
+                <motion.div
+                  initial={{ scale: 0.95, opacity: 0, y: 16 }} animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ scale: 0.95, opacity: 0, y: 16 }}
+                  style={{ background: '#ffffff', padding: '2rem', borderRadius: '20px', maxWidth: '600px', width: '100%', maxHeight: '88vh', overflowY: 'auto', border: '1px solid #e2e8f0', boxShadow: '0 25px 50px rgba(15,23,42,0.28)' }}
+                  onClick={e => e.stopPropagation()}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', marginBottom: '1.25rem' }}>
+                    <div>
+                      <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#4338ca', background: 'rgba(67,56,202,0.1)', padding: '0.28rem 0.7rem', borderRadius: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        {activeExperiment.driver || 'Behavioral Target'}
+                      </span>
+                      <h2 style={{ margin: '0.85rem 0 0 0', fontSize: '1.35rem', fontWeight: 800, color: '#0f172a' }}>{activeExperiment.title || 'Test Idea'}</h2>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Close experiment analytics modal"
+                      onClick={() => setActiveExperiment(null)}
+                      style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', color: '#334155', cursor: 'pointer', fontSize: '1.35rem', width: 34, height: 34, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                    >
+                      &times;
+                    </button>
                   </div>
-                  <button onClick={() => setActiveExperiment(null)} style={{ background: 'rgba(255,255,255,0.05)', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '1.5rem', width: 36, height: 36, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}>&times;</button>
-                </div>
 
-                <div style={{ background: 'var(--bg-input)', padding: '1.5rem', borderRadius: '16px', border: '1px dashed var(--border)', marginBottom: '2rem' }}>
-                  <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.75rem', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Beaker size={14} aria-hidden="true" /> The Idea
+                  <div style={{ background: '#f8fafc', padding: '1.25rem', borderRadius: '14px', border: '1px dashed #cbd5e1', marginBottom: '1.5rem' }}>
+                    <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#475569', textTransform: 'uppercase', marginBottom: '0.5rem', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <Beaker size={14} aria-hidden="true" /> The Idea
+                    </div>
+                    <p style={{ margin: 0, fontSize: '0.92rem', color: '#334155', lineHeight: 1.6 }}>{activeExperiment.hypothesis || 'Running this test is expected to keep more customers.'}</p>
                   </div>
-                  <p style={{ margin: 0, fontSize: '0.96rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{activeExperiment.hypothesis || 'Running this test is expected to keep more customers.'}</p>
-                </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '2rem' }}>
-                  <div style={{ background: 'rgba(16,185,129,0.05)', border: '1px solid rgba(16,185,129,0.2)', padding: '1.5rem', borderRadius: '20px' }}>
-                    <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#10b981', textTransform: 'uppercase', marginBottom: '0.5rem', letterSpacing: '0.05em' }}>Projected Retention Lift</div>
-                    <div style={{ fontSize: '2.5rem', fontWeight: 900, color: '#10b981', lineHeight: 1 }}>+{m.predictedLift}%</div>
-                    <div style={{ fontSize: '0.75rem', color: '#059669', marginTop: '0.5rem', fontWeight: 600 }}>vs. Control Group</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
+                    <div style={{ background: 'rgba(16,185,129,0.06)', border: '1px solid rgba(16,185,129,0.22)', padding: '1.25rem', borderRadius: '16px' }}>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#047857', textTransform: 'uppercase', marginBottom: '0.4rem', letterSpacing: '0.05em' }}>Projected Retention Lift</div>
+                      <div style={{ fontSize: '2.1rem', fontWeight: 900, color: '#047857', lineHeight: 1 }}>+{m.predictedLift}%</div>
+                      <div style={{ fontSize: '0.75rem', color: '#059669', marginTop: '0.4rem', fontWeight: 600 }}>vs. Control Group</div>
+                    </div>
+                    <div style={{ background: 'rgba(99,102,241,0.06)', border: '1px solid rgba(99,102,241,0.22)', padding: '1.25rem', borderRadius: '16px' }}>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#4338ca', textTransform: 'uppercase', marginBottom: '0.4rem', letterSpacing: '0.05em' }}>Revenue Protection</div>
+                      <div style={{ fontSize: '2.1rem', fontWeight: 900, color: '#4338ca', lineHeight: 1 }}>+₹{m.revLakhs}L</div>
+                      <div style={{ fontSize: '0.75rem', color: '#4f46e5', marginTop: '0.4rem', fontWeight: 600 }}>Over 90 Days</div>
+                    </div>
                   </div>
-                  <div style={{ background: 'rgba(99,102,241,0.05)', border: '1px solid rgba(99,102,241,0.2)', padding: '1.5rem', borderRadius: '20px' }}>
-                    <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#6366f1', textTransform: 'uppercase', marginBottom: '0.5rem', letterSpacing: '0.05em' }}>Revenue Protection</div>
-                    <div style={{ fontSize: '2.5rem', fontWeight: 900, color: '#6366f1', lineHeight: 1 }}>+₹{m.revLakhs}L</div>
-                    <div style={{ fontSize: '0.75rem', color: '#4f46e5', marginTop: '0.5rem', fontWeight: 600 }}>Over 90 Days</div>
-                  </div>
-                </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '16px', border: '1px solid var(--border)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.95rem', color: 'var(--text-primary)' }}>
-                    <div style={{ background: 'rgba(16,185,129,0.1)', color: '#10b981', padding: '0.5rem', borderRadius: '8px' }}><Users size={18} /></div>
-                    <div style={{ flex: 1 }}>Target Audience: <strong style={{ color: '#0f172a' }}>{m.testGroupSize} High-Risk Users</strong></div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', background: '#ffffff', padding: '1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', fontSize: '0.9rem', color: '#334155' }}>
+                      <div style={{ background: 'rgba(16,185,129,0.1)', color: '#047857', padding: '0.45rem', borderRadius: '8px' }}><Users size={17} /></div>
+                      <div style={{ flex: 1 }}>Target Audience: <strong style={{ color: '#0f172a' }}>{m.testGroupSize} High-Risk Users</strong></div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', fontSize: '0.9rem', color: '#334155' }}>
+                      <div style={{ background: 'rgba(245,158,11,0.1)', color: '#b45309', padding: '0.45rem', borderRadius: '8px' }}><Clock size={17} /></div>
+                      <div style={{ flex: 1 }}>Minimum Duration: <strong style={{ color: '#0f172a' }}>{m.duration} Days</strong></div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', fontSize: '0.9rem', color: '#334155' }}>
+                      <div style={{ background: 'rgba(99,102,241,0.1)', color: '#4338ca', padding: '0.45rem', borderRadius: '8px' }}><Zap size={17} /></div>
+                      <div style={{ flex: 1 }}>What to Run: <strong style={{ color: '#0f172a' }}>{activeExperiment.test || activeExperiment.action || 'Send automated offer'}</strong></div>
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.95rem', color: 'var(--text-primary)' }}>
-                    <div style={{ background: 'rgba(245,158,11,0.1)', color: '#f59e0b', padding: '0.5rem', borderRadius: '8px' }}><Clock size={18} /></div>
-                    <div style={{ flex: 1 }}>Minimum Duration: <strong style={{ color: '#0f172a' }}>{m.duration} Days</strong></div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.95rem', color: 'var(--text-primary)' }}>
-                    <div style={{ background: 'rgba(99,102,241,0.1)', color: '#6366f1', padding: '0.5rem', borderRadius: '8px' }}><Zap size={18} /></div>
-                    <div style={{ flex: 1 }}>What to Run: <strong style={{ color: '#0f172a' }}>{activeExperiment.test || activeExperiment.action || 'Send automated offer'}</strong></div>
-                  </div>
-                </div>
 
-                <div style={{ marginTop: '2.5rem', display: 'flex', gap: '1rem' }}>
-                  <button className="btn-primary" style={{ flex: 2, padding: '1rem', fontSize: '1rem' }} onClick={() => { handleDeploy(); setActiveExperiment(null); }}>
-                    <Play size={18} /> Deploy to Production
-                  </button>
-                  <button className="btn-outline" style={{ flex: 1, padding: '1rem', fontSize: '1rem' }} onClick={() => { setActiveExperiment(null); document.getElementById('tab-simulation')?.click(); }}>
-                    <Beaker size={18} /> Tune in Engine
-                  </button>
-                </div>
+                  <div style={{ marginTop: '1.75rem', display: 'flex', gap: '0.85rem' }}>
+                    <button type="button" className="btn-primary" style={{ flex: 2, padding: '0.85rem', fontSize: '0.92rem' }} onClick={() => { handleDeploy(); setActiveExperiment(null); }}>
+                      <Play size={16} /> Deploy to Production
+                    </button>
+                    <button type="button" className="btn-outline" style={{ flex: 1, padding: '0.85rem', fontSize: '0.92rem' }} onClick={() => { setActiveExperiment(null); (onNavigate ? onNavigate('simulation') : document.getElementById('tab-simulation')?.click()); }}>
+                      <Beaker size={16} /> Tune in Engine
+                    </button>
+                  </div>
+                </motion.div>
               </motion.div>
+            );
+          })()}
+        </AnimatePresence>,
+        document.body
+      )}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {deployed && (
+            <motion.div
+              initial={{ opacity: 0, y: -30 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -30 }}
+              role="status"
+              style={{
+                position: 'fixed', top: '1.5rem', right: '1.5rem', zIndex: 10060,
+                background: '#059669', color: '#fff', padding: '0.85rem 1.4rem',
+                borderRadius: '12px', boxShadow: '0 10px 25px rgba(5,150,105,0.35)',
+                display: 'flex', alignItems: 'center', gap: '0.65rem', fontWeight: 700, fontSize: '0.85rem'
+              }}
+            >
+              <Check size={18} /> Experiment Pipeline Updated Successfully!
             </motion.div>
-          );
-        })()}
-      </AnimatePresence>
-      <AnimatePresence>
-        {deployed && (
-          <motion.div 
-            initial={{ opacity: 0, y: -50 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -50 }}
-            style={{ 
-              position: 'fixed', top: '2rem', right: '2rem', zIndex: 1000,
-              background: '#10b981', color: '#fff', padding: '1rem 2rem',
-              borderRadius: '12px', boxShadow: '0 10px 25px rgba(16,185,129,0.3)',
-              display: 'flex', alignItems: 'center', gap: '0.75rem', fontWeight: 700
-            }}
-          >
-            <Check size={20} /> Experiment Pipeline Updated Successfully!
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {/* Open 3-Column KPI Strip */}
       <div className="open-split-3" style={{ padding: '0.5rem 0 1rem', borderBottom: '1px solid #e2e8f0' }}>
@@ -167,7 +182,7 @@ export default function ActiveExperiments({ hypotheses, segments, metrics, onNav
             disabled={deploying}
             style={{ fontSize: '0.8rem', padding: '0.45rem 0.9rem' }}
           >
-            {deploying ? <><RefreshCw className="animate-spin" size={15} /> Deploying...</> : <><Zap size={15} /> Deploy New Experiment</>}
+            {deploying ? <><RefreshCw className="spin" size={15} /> Deploying...</> : deployed ? <><Check size={15} /> Deployed</> : <><Zap size={15} /> Deploy New Experiment</>}
           </button>
         </div>
 

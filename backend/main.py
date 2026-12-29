@@ -73,7 +73,7 @@ def _warmup_caches():
         return
 
     files = [f for f in os.listdir(state.DATASET_DIR) if f.endswith(('.csv', '.xlsx'))]
-    files.sort(key=lambda x: 0 if any(d in x.lower() for d in ['upi', 'tax', 'churn']) else 1)
+    files.sort(key=lambda x: 0 if 'upi' in x.lower() else 1 if 'tax' in x.lower() else 2 if 'churn' in x.lower() else 3)
     
     max_workers = 2 if not state.IS_CLOUD else 1
     logger.info(f"⏳ Processing {len(files)} datasets with {max_workers} workers...")

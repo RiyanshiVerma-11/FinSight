@@ -303,8 +303,14 @@ Provide exactly ONE short paragraph (2 sentences max). Use simple business langu
 
 def _fallback_roi_explanation(req_data):
     drop_pct = max(0.0, (req_data['original_churn'] - req_data['simulated_churn']) * 100.0)
+    ltv_val = float(req_data.get('ltv_gained', 0))
+    cost_val = float(req_data.get('cost', 0))
+    fmt_ltv = f"-₹{abs(ltv_val):,.0f}" if ltv_val < 0 else f"₹{ltv_val:,.0f}"
+    fmt_cost = f"₹{cost_val:,.0f}"
     if req_data['is_profitable']:
-        return f"This intervention is profitable. Saving {drop_pct:.1f}% of users in this segment recovers ₹{req_data['ltv_gained']:,.0f} in LTV, which easily covers the campaign cost of ₹{req_data['cost']:,.0f}."
+        return f"This intervention is profitable. Saving {drop_pct:.1f}% of users in this segment recovers {fmt_ltv} in LTV, which easily covers the campaign cost of {fmt_cost}."
+    elif ltv_val < 0:
+        return f"This scenario is not recommended. Instead of reducing churn, projected LTV impact drops by {fmt_ltv} while still costing {fmt_cost}."
     else:
-        return f"This intervention is not profitable. The campaign cost of ₹{req_data['cost']:,.0f} is higher than the ₹{req_data['ltv_gained']:,.0f} we expect to save in customer LTV. We should reduce costs or target higher-value users."
+        return f"This intervention is not profitable. The campaign cost of {fmt_cost} is higher than the {fmt_ltv} we expect to save in customer LTV. We should reduce costs or target higher-value users."
 

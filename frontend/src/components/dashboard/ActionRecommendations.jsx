@@ -191,8 +191,8 @@ function RecommendationCard({ rec, bucketMeta, domain, onViewAccounts }) {
           <ArrowRight size={12} aria-hidden="true" />
         </button>
 
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-          <div role="group" aria-label={`Template channel for ${rec.title}`} style={{ display: 'inline-flex', border: '1px solid #cbd5e1', borderRadius: '7px', overflow: 'hidden' }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap', maxWidth: '100%' }}>
+          <div role="group" aria-label={`Template channel for ${rec.title}`} style={{ display: 'inline-flex', border: '1px solid #cbd5e1', borderRadius: '7px', overflow: 'hidden', flexShrink: 0 }}>
             {['whatsapp', 'email'].map((ch) => {
               const active = channel === ch;
               return (
@@ -325,7 +325,7 @@ export default function ActionRecommendations({
                   </span>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '0.95rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '0.95rem' }}>
                   {list.map((rec) => (
                     <RecommendationCard
                       key={rec.id}

@@ -69,7 +69,7 @@ function buildFallbackExplanation(user, globalDrivers = []) {
   };
 }
 
-export default function ShapModal({ userId, fallbackUser, topDrivers = [], onClose }) {
+export default function ShapModal({ userId, datasetKey, fallbackUser, topDrivers = [], onClose }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -77,7 +77,10 @@ export default function ShapModal({ userId, fallbackUser, topDrivers = [], onClo
     if (!userId) return;
     let cancelled = false;
     setLoading(true);
-    axios.get(`${API_URL}/user-shap/${userId}`)
+    const reqUrl = datasetKey
+      ? `${API_URL}/user-shap/${encodeURIComponent(userId)}?dataset=${encodeURIComponent(datasetKey)}`
+      : `${API_URL}/user-shap/${encodeURIComponent(userId)}`;
+    axios.get(reqUrl)
       .then((r) => {
         if (cancelled) return;
         const resp = r.data;
@@ -104,7 +107,7 @@ export default function ShapModal({ userId, fallbackUser, topDrivers = [], onClo
       cancelled = true;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [userId, fallbackUser, topDrivers, onClose]);
+  }, [userId, datasetKey, fallbackUser, topDrivers, onClose]);
 
   if (!userId) return null;
 

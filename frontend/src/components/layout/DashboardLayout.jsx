@@ -88,7 +88,7 @@ export default function DashboardLayout({
 
   const fetchLlmHypotheses = async () => {
     try {
-      await fetchLlmHypothesesMutation();
+      await fetchLlmHypothesesMutation(selectedDataset || s?.dataset_key);
       confetti({
         particleCount: 100,
         spread: 70,
@@ -162,7 +162,7 @@ export default function DashboardLayout({
   const productMix = s?.product_mix;
   const rar = s?.revenue_at_risk;
   const totalUsers = s?.total_users || 0;
-  
+
   let currentChurnRisk = s?.baseline_churn_rate || s?.avg_churn_risk || 0;
   if (globalSimResult && totalUsers > 0) {
     const churnDecrease = (globalSimResult.original_churn - globalSimResult.simulated_churn) * globalSimResult.users_affected / totalUsers;
@@ -191,6 +191,7 @@ export default function DashboardLayout({
       <a href="#main-content" className="skip-link">Skip to main content</a>
       <ShapModal
         userId={shapUser}
+        datasetKey={selectedDataset || s?.dataset_key}
         fallbackUser={(data?.users || []).find((u) => String(u.user_id) === String(shapUser))}
         topDrivers={s?.top_drivers}
         onClose={() => setShapUser(null)}
@@ -591,6 +592,7 @@ export default function DashboardLayout({
                   s={s}
                   users={data?.users || []}
                   segChurn={segChurn}
+                  datasetKey={selectedDataset || s?.dataset_key}
                   setGlobalSimResult={setGlobalSimResult}
                   fetchLlmHypotheses={fetchLlmHypotheses}
                   llmLoading={llmLoading}

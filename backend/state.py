@@ -2,7 +2,6 @@ import sys
 import threading
 import os
 from collections import OrderedDict
-from contextvars import ContextVar
 from types import ModuleType
 
 class LRUCache(dict):
@@ -37,13 +36,16 @@ IS_CLOUD = os.environ.get('RENDER') is not None or os.environ.get('IS_CLOUD') ==
 MAX_ROWS = 250000 if IS_CLOUD else 1_000_000 
 MIN_USERS_TO_KEEP = 100
 
-_active_key_var: ContextVar[str | None] = ContextVar("active_key", default=None)
+_global_active_key: str | None = None
 
 def get_active_key() -> str | None:
-    return _active_key_var.get()
+    with _cache_lock:
+        return _global_active_key
 
-def set_active_key(key: str) -> None:
-    _active_key_var.set(key)
+def set_active_key(key: str | None) -> None:
+    global _global_active_key
+    with _cache_lock:
+        _global_active_key = key
 
 class StateModule(ModuleType):
     def __getattr__(self, name):

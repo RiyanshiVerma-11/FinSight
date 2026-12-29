@@ -1247,14 +1247,31 @@ class AnalyticsEngine:
             'income_head': 'Income Source Diversity',
             'recency_deviation': 'Order Delay (vs Typical)',
             'monetary_velocity': 'Daily Income Velocity',
+            'account_age_days': 'Customer Tenure (Days)',
             'account_age': 'Customer Tenure (Days)',
             'ipi_median': 'Purchase Cycle (Days)',
             'ipi_std': 'Purchase Timing Volatility',
             'ipi_consistency': 'Behavioral Consistency (Habit Strength)',
+            'ipi_ratio': 'Current Gap vs. Usual',
+            'recency_x_ipi': 'Overdue Habit Score',
+            'recency_pct': 'Inactivity Percentile',
             'recency': 'Recency (Days Since Last Order)',
+            'frequency_velocity': 'Transaction Pace',
+            'log_frequency': 'Transaction Frequency Scale',
             'frequency': 'Purchase Frequency (Order Count)',
+            'monetary_x_frequency': 'Spend × Frequency Value',
+            'monetary_ratio': 'Recent vs. Avg Spend',
+            'monetary_per_txn': 'Avg Transaction Size',
+            'log_monetary_velocity': 'Spend Pace Scale',
+            'log_monetary': 'Spend Scale',
+            'monetary_std': 'Spend Volatility',
             'monetary': 'Spending Engagement (Wallet Share)',
+            'recent_spend_ratio': 'Recent Spend Share',
             'avg_basket_value': 'Average Order Value (AOV)',
+            'log_avg_basket_value': 'Avg Order Scale',
+            'min_spend': 'Smallest Transaction',
+            'max_spend': 'Peak Transaction',
+            'log_max_spend': 'Peak Spend Scale',
             'credit': 'Credit Rating',
             'balance': 'Account Balance',
             'products': 'Product Diversity',
@@ -1264,7 +1281,7 @@ class AnalyticsEngine:
             'age': 'Customer Age',
             'is_failure': 'Transaction Failure Rate',
             'response_code': 'Network Error Sensitivity',
-            'mcc': 'Merchant Category Exposure',
+            'mcc': 'Merchant Category Code',
             'status': 'Payment Success Rate',
             'fy': 'Fiscal Year Continuity',
             'pan': 'PAN Verification Status'
@@ -1275,6 +1292,7 @@ class AnalyticsEngine:
             FINTECH_LABELS.update({
                 'monetary_velocity': 'Daily Transaction Volume',
                 'frequency': 'UPI Transaction Count',
+                'frequency_velocity': 'Transaction Pace',
                 'monetary': 'Total Spent via UPI',
                 'recency': 'Days Since Last Payment',
                 'description': 'Frequent Payees',
@@ -1285,6 +1303,7 @@ class AnalyticsEngine:
                 'frequency_trend': 'Transaction Frequency Trend',
                 'monetary_trend': 'Spending Volume Trend',
                 'failure_rate': 'UPI Failure Rate',
+                'is_failure': 'UPI Failure Rate',
                 'recency_deviation': 'Payment Delay vs Normal',
             })
         elif self._domain == 'tax':
@@ -1292,8 +1311,10 @@ class AnalyticsEngine:
                 'monetary_velocity': 'Daily Income Run-rate',
                 'monetary': 'Total Taxable Income',
                 'frequency': 'Filing/Credit Frequency',
+                'frequency_velocity': 'Filing Pace',
                 'recency': 'Days Since Last Credit',
                 'avg_basket_value': 'Avg TDS Per Entry',
+                'account_age_days': 'Tax Relationship Duration',
                 'account_age': 'Tax Relationship Duration',
                 'ipi_median': 'Filing Interval (Days)',
                 'ipi_std': 'Filing Timing Volatility',
@@ -1312,27 +1333,29 @@ class AnalyticsEngine:
         
         for name, imp in drivers:
             display = name
-            clean_name = name.lower().replace(' ', '').replace('_', '')
+            raw_lower = name.lower()
+            clean_name = raw_lower.replace(' ', '').replace('_', '')
             for key in sorted_keys:
                 clean_key = key.lower().replace('_', '')
-                # Prioritize exact match or startswith/endswith to avoid substring bleeding
-                if clean_name == clean_key or clean_name.startswith(clean_key + 'trend') or clean_name.endswith('rate') and clean_key in clean_name:
+                if clean_name == clean_key or clean_name.startswith(clean_key + 'trend') or (clean_name.endswith('rate') and clean_key in clean_name):
                     display = FINTECH_LABELS[key]
                     if 'trend' in clean_name and 'trend' not in display.lower():
                         display += ' Trend'
                     break
             
-            # Fallback for substring match if not matched above
-            if display == name:
+            # Only allow substring fallback for non-derived features so composites don't steal primary labels
+            is_derived_compound = any(tok in raw_lower for tok in ('_x_', 'ratio', 'pct', 'log_', '_std'))
+            if display == name and not is_derived_compound:
                 for key in sorted_keys:
                     clean_key = key.lower().replace('_', '')
                     if clean_key in clean_name:
                         display = FINTECH_LABELS[key]
                         break
 
-            if display in used_labels:
-                # If display already used, use the raw name nicely formatted instead of appending it in parenthesis
+            if display == name:
                 display = name.replace('_', ' ').title()
+            if display in used_labels:
+                display = f"{display} ({name.replace('_', ' ').title()})"
             used_labels.add(display)
             
             direction = 'unknown'
@@ -1769,21 +1792,28 @@ class AnalyticsEngine:
             drivers = []
             for i, fname in enumerate(feature_names):
                 v = float(vals[i])
+                raw_col_l = str(feature_columns[i]).lower() if i < len(feature_columns) else str(fname).lower()
                 clean_name = self._humanize_feature_name(fname)
                 direction = 'increases_churn' if v > 0 else 'decreases_churn'
                 fval = float(features[0][i])
-                if direction == 'increases_churn':
-                    expl = f"{clean_name} ({fval:,.1f}) is raising the chance this customer leaves."
+                if 'mcc' in raw_col_l:
+                    clean_name = 'Merchant Category Code (MCC)'
+                    val_str = f"{int(round(fval))}"
+                elif any(tok in raw_col_l for tok in ('age', 'recency', 'ipi_median', 'frequency', 'count', 'quarters')):
+                    val_str = f"{int(round(fval)):,}" if abs(fval - round(fval)) < 0.05 else f"{fval:,.1f}"
                 else:
-                    expl = f"{clean_name} ({fval:,.1f}) is helping keep this customer active."
+                    val_str = f"{fval:,.1f}"
+                if direction == 'increases_churn':
+                    expl = f"{clean_name} ({val_str}) is raising the chance this customer leaves."
+                else:
+                    expl = f"{clean_name} ({val_str}) is helping keep this customer active."
                 drivers.append({'feature': clean_name, 'shap_value': v, 'direction': direction, 'explanation': expl})
             drivers.sort(key=lambda x: abs(x['shap_value']), reverse=True)
             result['top_drivers'] = drivers[:3]
             top = drivers[0]
             prob = result['churn_probability']
             result['explanation_summary'] = (
-                f"This customer has a {prob*100:.1f}% risk of leaving — mainly because "
-                f"{top['explanation'][0].lower() + top['explanation'][1:]}"
+                f"This customer has a {prob*100:.1f}% risk of leaving — {top['explanation']}"
             )
         except Exception as e:
             logger.error(f"Per-user SHAP error: {e}")
@@ -2039,7 +2069,13 @@ class AnalyticsEngine:
             else [f.lower().replace(' ', '_') for f in self._feature_names]
         )
 
-        target_cols = [c for c in seg_data.columns if c.lower() == feature_key or c.lower().startswith(f"{feature_key}_")]
+        if feature_key == 'failure_rate':
+            target_cols = [
+                c for c in seg_data.columns
+                if c.lower() in ('failure_rate', 'is_failure') or c.lower().startswith('failure_rate_')
+            ]
+        else:
+            target_cols = [c for c in seg_data.columns if c.lower() == feature_key or c.lower().startswith(f"{feature_key}_")]
         if not target_cols:
             return {'error': f'Feature {feature_key} not found in model features.'}
 
@@ -2094,10 +2130,15 @@ class AnalyticsEngine:
             if 'monetary' in seg_data.columns:
                 user_cap = pd.to_numeric(seg_data['monetary'], errors='coerce').fillna(0.0).clip(lower=1.0).to_numpy()
                 user_exposure = np.minimum(user_exposure, user_cap)
-            user_ltv_exposure = (
+            raw_ltv_exp = (
                 pd.to_numeric(seg_data['monetary_velocity'], errors='coerce').fillna(0.0).to_numpy()
                 * 365.0
             )
+            if len(raw_ltv_exp) > 0:
+                p99_ltv = float(np.quantile(raw_ltv_exp, 0.99))
+                user_ltv_exposure = np.clip(raw_ltv_exp, 0.0, max(p99_ltv, 1.0))
+            else:
+                user_ltv_exposure = raw_ltv_exp
         else:
             user_exposure = pd.to_numeric(seg_data['monetary'], errors='coerce').fillna(0.0).to_numpy() * margin
             user_ltv_exposure = pd.to_numeric(seg_data['monetary'], errors='coerce').fillna(0.0).to_numpy()
@@ -2750,22 +2791,22 @@ class AnalyticsEngine:
                 return 5.0
 
         seen_concepts = set()
-        for driver_info in drivers[:8]: # Check top 8 to ensure we get 3 distinct concepts
+        for driver_info in drivers[:12]: # Check top 12 to ensure 3 clean actionable concepts
             if len(hypotheses) >= 3: break
             raw_feat = driver_info.get('raw_feature', '').lower()
             display_feat = self._humanize_feature_name(driver_info.get('feature', 'Engagement'))
             
-            # ── Enterprise Safety: Exclude Tax/Metadata columns from Strategy ──
-            if any(x in raw_feat for x in ['pan', 'tan', 'id', 'ts', 'cluster', 'rank', 'score', 'month', 'year']):
+            # ── Enterprise Safety: Exclude Tax/Metadata & composite/derived scale columns from Strategy ──
+            if any(x in raw_feat for x in ['pan', 'tan', 'id', 'ts', 'cluster', 'rank', 'score', 'month', 'year', '_x_', 'ratio', 'pct', 'std', 'log_', 'min_spend', 'max_spend', 'mcc']):
                 continue
                 
             # ── Deduplicate by Concept ──
             if 'recency' in raw_feat or 'delay' in raw_feat:
                 concept = 'recency'
-            elif 'frequency' in raw_feat or 'count' in raw_feat or 'diversity' in raw_feat:
-                concept = 'frequency'
             elif any(x in raw_feat for x in ['monetary', 'velocity', 'value', 'balance', 'amount', 'spend']):
                 concept = 'monetary'
+            elif 'frequency' in raw_feat or 'count' in raw_feat or 'diversity' in raw_feat:
+                concept = 'frequency'
             else:
                 concept = raw_feat
 
