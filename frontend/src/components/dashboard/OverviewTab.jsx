@@ -46,10 +46,10 @@ export default function OverviewTab({
       {/* Strategic Hypotheses — Open Editorial Band */}
       {activeTab === 'overview' && (
         <section style={{ gridColumn: 'span 12', padding: '0.75rem 0 1rem', borderBottom: '1px solid #e2e8f0' }} aria-labelledby="overview-hyp-heading">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.75rem' }}>
-            <Lightbulb size={18} style={{ color: '#b45309' }} aria-hidden="true" />
-            <h2 id="overview-hyp-heading" style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>Suggested Action Ideas</h2>
-            <span style={{ fontSize: '0.7rem', fontWeight: 700, background: 'rgba(180,83,9,0.1)', color: '#b45309', padding: '0.14rem 0.5rem', borderRadius: '999px' }}>Ready to test</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.6rem' }}>
+            <Lightbulb size={16} style={{ color: '#b45309' }} aria-hidden="true" />
+            <h2 id="overview-hyp-heading" style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: '#0f172a' }}>Suggested Action Ideas</h2>
+            <span style={{ fontSize: '0.66rem', fontWeight: 700, background: 'rgba(180,83,9,0.1)', color: '#b45309', padding: '0.12rem 0.45rem', borderRadius: '999px' }}>Ready to test</span>
           </div>
           <div className="hypotheses-container">
             {(s?.hypotheses || []).map((h, i) => (
@@ -61,27 +61,27 @@ export default function OverviewTab({
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  gap: '0.5rem'
+                  gap: '0.45rem'
                 }}
               >
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '0.3rem' }}>
-                    <span style={{ fontWeight: 800, fontSize: '0.74rem', color: '#4338ca', lineHeight: 1.3 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '0.25rem' }}>
+                    <span style={{ fontWeight: 800, fontSize: '0.7rem', color: '#4338ca', lineHeight: 1.3 }}>
                       {h.title || `Hypothesis ${i + 1}`}
                     </span>
-                    <span style={{ fontSize: '0.7rem', fontWeight: 700, flexShrink: 0, padding: '0.12rem 0.45rem', borderRadius: '999px', background: h.impact === 'Critical' ? 'rgba(190,18,60,0.09)' : 'rgba(180,83,9,0.1)', color: h.impact === 'Critical' ? '#be123c' : '#b45309' }}>
+                    <span style={{ fontSize: '0.66rem', fontWeight: 700, flexShrink: 0, padding: '0.1rem 0.42rem', borderRadius: '999px', background: h.impact === 'Critical' ? 'rgba(190,18,60,0.09)' : 'rgba(180,83,9,0.1)', color: h.impact === 'Critical' ? '#be123c' : '#b45309' }}>
                       {h.impact} Impact
                     </span>
                   </div>
-                  <p style={{ margin: 0, fontSize: '0.84rem', fontWeight: 600, color: '#0f172a', lineHeight: 1.45 }}>
+                  <p style={{ margin: 0, fontSize: '0.78rem', fontWeight: 600, color: '#0f172a', lineHeight: 1.42 }}>
                     {h.hypothesis}
                   </p>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                  <div style={{ fontSize: '0.78rem', color: '#334155', lineHeight: 1.4 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                  <div style={{ fontSize: '0.74rem', color: '#334155', lineHeight: 1.38 }}>
                     <strong style={{ color: '#4338ca' }}>Test:</strong> {h.test}
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', fontSize: '0.74rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', fontSize: '0.7rem' }}>
                     <span style={{ color: '#596579', fontWeight: 600 }}>Driven by: {formatFeatureName(h.driver || 'Unknown')}</span>
                     <span style={{ fontWeight: 800, color: '#047857', fontVariantNumeric: 'tabular-nums' }}>{h.stat}</span>
                   </div>
@@ -95,59 +95,59 @@ export default function OverviewTab({
       {/* Portfolio Scale & Data Reliability Audit — Open Hairline Strip */}
       {activeTab === 'overview' && (
         <section className="audit-panel" style={{ gridColumn: 'span 12' }} aria-labelledby="audit-heading">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
-            <ShieldCheck size={18} style={{ color: '#4338ca' }} aria-hidden="true" />
-            <h2 id="audit-heading" style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800, color: '#0f172a' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.65rem', flexWrap: 'wrap' }}>
+            <ShieldCheck size={16} style={{ color: '#4338ca' }} aria-hidden="true" />
+            <h2 id="audit-heading" style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: '#0f172a' }}>
               Data &amp; Money Summary
             </h2>
-            <span style={{ marginLeft: 'auto', fontSize: '0.72rem', fontWeight: 700, background: 'rgba(4,120,87,0.1)', color: '#047857', padding: '0.16rem 0.55rem', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '0.28rem' }}>
-              <CheckCircle size={12} aria-hidden="true" /> Checks Passed
+            <span style={{ marginLeft: 'auto', fontSize: '0.68rem', fontWeight: 700, background: 'rgba(4,120,87,0.1)', color: '#047857', padding: '0.14rem 0.48rem', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+              <CheckCircle size={11} aria-hidden="true" /> Checks Passed
             </span>
           </div>
 
           <div className="audit-panel-grid">
             <div className="audit-panel-card">
-              <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#475569' }}>
+              <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569' }}>
                 {isTax ? 'Total Income Tracked' : 'Total Payment Volume'}
               </span>
-              <span style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
+              <span style={{ fontSize: '1.22rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
                 {formatCurrency(totalMonitoredWealth)}
               </span>
-              <span style={{ fontSize: '0.74rem', color: '#596579' }}>
+              <span style={{ fontSize: '0.7rem', color: '#596579' }}>
                 Past transactions across {s?.total_users || users.length} customers.
               </span>
             </div>
 
             <div className="audit-panel-card">
-              <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#475569' }}>
+              <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569' }}>
                 Estimated Fee Revenue
               </span>
-              <span style={{ fontSize: '1.45rem', fontWeight: 800, color: '#4338ca', fontVariantNumeric: 'tabular-nums' }}>
-                {formatCurrency(addressableMarginValue)} <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#596579' }}>({marginDisplay})</span>
+              <span style={{ fontSize: '1.22rem', fontWeight: 800, color: '#4338ca', fontVariantNumeric: 'tabular-nums' }}>
+                {formatCurrency(addressableMarginValue)} <span style={{ fontSize: '0.74rem', fontWeight: 600, color: '#596579' }}>({marginDisplay})</span>
               </span>
-              <span style={{ fontSize: '0.74rem', color: '#596579' }}>{marginDesc}</span>
+              <span style={{ fontSize: '0.7rem', color: '#596579' }}>{marginDesc}</span>
             </div>
 
             <div className="audit-panel-card">
-              <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#475569' }}>
+              <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569' }}>
                 Estimated Save Rate
               </span>
-              <span style={{ fontSize: '1.45rem', fontWeight: 800, color: '#047857', fontVariantNumeric: 'tabular-nums' }}>
+              <span style={{ fontSize: '1.22rem', fontWeight: 800, color: '#047857', fontVariantNumeric: 'tabular-nums' }}>
                 {(recoveryEfficiency * 100).toFixed(2)}%
               </span>
-              <span style={{ fontSize: '0.74rem', color: '#596579' }}>
+              <span style={{ fontSize: '0.7rem', color: '#596579' }}>
                 Based on prediction accuracy ({(rocAuc * 100).toFixed(1)}%).
               </span>
             </div>
 
             <div className="audit-panel-card">
-              <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#475569' }}>
+              <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569' }}>
                 Estimated Money Saved
               </span>
-              <span style={{ fontSize: '1.45rem', fontWeight: 800, color: '#b45309', fontVariantNumeric: 'tabular-nums' }}>
+              <span style={{ fontSize: '1.22rem', fontWeight: 800, color: '#b45309', fontVariantNumeric: 'tabular-nums' }}>
                 {formatCurrency(s?.potential_recovery?.value || s?.potential_recovery || 0)}
               </span>
-              <span style={{ fontSize: '0.74rem', color: '#596579' }}>
+              <span style={{ fontSize: '0.7rem', color: '#596579' }}>
                 At-risk money × save rate.
               </span>
             </div>
@@ -159,8 +159,8 @@ export default function OverviewTab({
               { label: 'Freshness Check:', val: 'Passed (customer habits look steady)' },
               { label: 'Unusual Values Check:', val: 'Passed (extreme values capped safely)' },
             ].map((item) => (
-              <div key={item.label} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.77rem', color: '#334155' }}>
-                <CheckCircle size={14} color="#047857" aria-hidden="true" />
+              <div key={item.label} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', color: '#334155' }}>
+                <CheckCircle size={13} color="#047857" aria-hidden="true" />
                 <span><strong>{item.label}</strong> {item.val}</span>
               </div>
             ))}
@@ -178,9 +178,9 @@ export default function OverviewTab({
         ].map((kpi, i) => (
           <FormulaTooltip key={kpi.label} formula={kpi.logic} color={kpi.color} align={i === 0 ? 'left' : i === 3 ? 'right' : 'center'}>
             <div className="open-kpi-cell">
-              <div style={{ fontSize: '0.76rem', color: '#475569', fontWeight: 600, marginBottom: '0.2rem' }}>{kpi.label}</div>
-              <div style={{ fontSize: '1.65rem', fontWeight: 800, color: kpi.color, fontVariantNumeric: 'tabular-nums', lineHeight: 1.15 }}>{kpi.value}</div>
-              <div style={{ fontSize: '0.74rem', color: '#596579', marginTop: '0.2rem' }}>{kpi.note}</div>
+              <div style={{ fontSize: '0.72rem', color: '#475569', fontWeight: 600, marginBottom: '0.18rem' }}>{kpi.label}</div>
+              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: kpi.color, fontVariantNumeric: 'tabular-nums', lineHeight: 1.15 }}>{kpi.value}</div>
+              <div style={{ fontSize: '0.7rem', color: '#596579', marginTop: '0.18rem' }}>{kpi.note}</div>
             </div>
           </FormulaTooltip>
         ))}

@@ -56,12 +56,12 @@ export default function CohortMatrix({ cohorts }) {
         transition={{ duration: 0.3 }}
       >
         {/* Header Bar */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '1rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
-            <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '1.15rem', fontWeight: 800 }}>
-              <CalendarRange size={22} style={{ color: '#06b6d4' }} /> Customer Longevity & Retention Trends
+            <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1rem', fontWeight: 800 }}>
+              <CalendarRange size={18} style={{ color: '#06b6d4' }} /> Customer Longevity & Retention Trends
             </h2>
-            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '0.3rem 0 0 0', lineHeight: 1.4 }}>
+            <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: '0.2rem 0 0 0', lineHeight: 1.4 }}>
               Tracks how groups of customers joining in each month continue using your service over time.
             </p>
           </div>
@@ -112,39 +112,39 @@ export default function CohortMatrix({ cohorts }) {
         </div>
 
         {/* Executive KPI Summary Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
-          <div style={{ background: 'rgba(16, 185, 129, 0.05)', border: '1px solid rgba(16, 185, 129, 0.2)', padding: '1rem', borderRadius: '12px' }}>
-            <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.25rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '0.85rem', marginBottom: '1rem' }}>
+          <div style={{ background: 'rgba(16, 185, 129, 0.05)', border: '1px solid rgba(16, 185, 129, 0.2)', padding: '0.8rem 0.9rem', borderRadius: '10px' }}>
+            <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.2rem' }}>
               Month 1 Retention (30-Day Volume Weighted)
             </div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#047857' }}>
+            <div style={{ fontSize: '1.24rem', fontWeight: 900, color: '#047857' }}>
               {avgM1}%
             </div>
-            <div style={{ fontSize: '0.75rem', color: '#059669', marginTop: '0.2rem', fontWeight: 600 }}>
+            <div style={{ fontSize: '0.71rem', color: '#059669', marginTop: '0.16rem', fontWeight: 600 }}>
               {m1Subtext}
             </div>
           </div>
 
-          <div style={{ background: 'rgba(59, 130, 246, 0.05)', border: '1px solid rgba(59, 130, 246, 0.2)', padding: '1rem', borderRadius: '12px' }}>
-            <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#2563eb', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.25rem' }}>
+          <div style={{ background: 'rgba(59, 130, 246, 0.05)', border: '1px solid rgba(59, 130, 246, 0.2)', padding: '0.8rem 0.9rem', borderRadius: '10px' }}>
+            <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#2563eb', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.2rem' }}>
               Month 3 Retention (90-Day Volume Weighted)
             </div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#1d4ed8' }}>
+            <div style={{ fontSize: '1.24rem', fontWeight: 900, color: '#1d4ed8' }}>
               {avgM3}%
             </div>
-            <div style={{ fontSize: '0.75rem', color: '#2563eb', marginTop: '0.2rem', fontWeight: 600 }}>
+            <div style={{ fontSize: '0.71rem', color: '#2563eb', marginTop: '0.16rem', fontWeight: 600 }}>
               {m3Subtext}
             </div>
           </div>
 
-          <div style={{ background: 'rgba(99, 102, 241, 0.05)', border: '1px solid rgba(99, 102, 241, 0.2)', padding: '1rem', borderRadius: '12px' }}>
-            <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#6366f1', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.25rem' }}>
+          <div style={{ background: 'rgba(99, 102, 241, 0.05)', border: '1px solid rgba(99, 102, 241, 0.2)', padding: '0.8rem 0.9rem', borderRadius: '10px' }}>
+            <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#6366f1', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.2rem' }}>
               Total Customers Tracked
             </div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#4f46e5' }}>
+            <div style={{ fontSize: '1.24rem', fontWeight: 900, color: '#4f46e5' }}>
               {totalCustomersTracked.toLocaleString()}
             </div>
-            <div style={{ fontSize: '0.75rem', color: '#6366f1', marginTop: '0.2rem', fontWeight: 600 }}>
+            <div style={{ fontSize: '0.71rem', color: '#6366f1', marginTop: '0.16rem', fontWeight: 600 }}>
               Across {cohorts.length} registration groups
             </div>
           </div>
@@ -158,7 +158,7 @@ export default function CohortMatrix({ cohorts }) {
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}
+              style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '0.85rem' }}
             >
               {cohorts.slice(0, 6).map((c, idx) => {
                 const m1 = c.retention && c.retention[1] ? c.retention[1] : 0;

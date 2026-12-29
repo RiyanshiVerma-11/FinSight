@@ -332,6 +332,36 @@ def test_fallback_interventions_incentive_floor():
     assert "₹50 cashback" in interventions[0]['action']
 
 
+def test_fallback_interventions_and_roi_negative_copy():
+    """Verify 13-16% risk segments aren't mislabeled Stable and negative ROI avoids 'drops by -₹...'."""
+    from services.llm_engine import _fallback_interventions, _fallback_roi_explanation
+
+    upi_stats = [
+        {'segment': 'Hibernating', 'count': 138, 'avg_churn': 0.16, 'avg_monetary': 3000},
+        {'segment': 'About to Sleep', 'count': 56, 'avg_churn': 0.13, 'avg_monetary': 4000},
+        {'segment': 'Champions', 'count': 114, 'avg_churn': 0.01, 'avg_monetary': 5000},
+    ]
+    out = {row['segment']: row for row in _fallback_interventions(upi_stats, [{'feature': 'Payment Interval'}])}
+    assert "Stable" not in out['Hibernating']['problem']
+    assert "Elevated risk" in out['Hibernating']['problem']
+    assert "Stable" not in out['About to Sleep']['problem']
+    assert "Stable" in out['Champions']['problem']
+
+    roi_msg = _fallback_roi_explanation({
+        'segment': 'About to Sleep',
+        'feature': 'recency',
+        'delta_pct': 40,
+        'original_churn': 0.135,
+        'simulated_churn': 0.150,
+        'users_affected': 56,
+        'cost': 46028,
+        'ltv_gained': -190833,
+        'is_profitable': False,
+    })
+    assert "drops by -₹" not in roi_msg
+    assert "drops by ₹190,833" in roi_msg
+
+
 def test_tax_no_future_leakage_in_training_data():
     """Verify income_diversity, section_count, and quarters_active are computed strictly inside past_df."""
     from routers.v1.datasets import _prepare_data_df

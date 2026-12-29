@@ -28,11 +28,11 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
 
       <div style={{ gridColumn: 'span 6' }}>
         <Section span={12} delay={0} className="tour-shap" initial={false}>
-          <h2><Brain size={20} style={{ color: '#6d28d9' }} aria-hidden="true" /> What Causes Customers to Leave</h2>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
+          <h2 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '0.35rem' }}><Brain size={17} style={{ color: '#6d28d9' }} aria-hidden="true" /> What Causes Customers to Leave</h2>
+          <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.85rem' }}>
             Red bars pushing right raise the chance a customer leaves. Green bars pushing left help keep them coming back. Longer bars matter more.
           </p>
-          <div className="chart-wrapper" style={{ height: Math.max(320, Math.min((shapData || []).length, 12) * 30) }}>
+          <div className="chart-wrapper" style={{ height: Math.max(300, Math.min((shapData || []).length, 12) * 26) }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={(shapData || []).slice(0, 12).map(item => {
@@ -43,11 +43,11 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
                   };
                 })}
                 layout="vertical"
-                margin={{ left: 10, right: 24 }}
+                margin={{ left: 6, right: 20 }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} vertical={true} />
-                <XAxis type="number" tick={{ fontSize: 11 }} axisLine={false} />
-                <YAxis type="category" dataKey="feature" interval={0} width={185} tickFormatter={formatFeatureName} tick={{ fontSize: 11, fill: '#334155', fontWeight: 700 }} axisLine={false} tickLine={false} />
+                <XAxis type="number" tick={{ fontSize: 10 }} axisLine={false} />
+                <YAxis type="category" dataKey="feature" interval={0} width={165} tickFormatter={formatFeatureName} tick={{ fontSize: 10.5, fill: '#334155', fontWeight: 700 }} axisLine={false} tickLine={false} />
                 <Tooltip content={<CustomTooltip />} />
                 <Bar dataKey="shap_val" radius={[0, 4, 4, 0]}>
                   {(shapData || []).slice(0, 12).map((item, i) => (
@@ -69,12 +69,12 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
 
       {/* ── Top 3 Global Churn Drivers ── */}
       <Section span={6} delay={0.3}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1.25rem' }}>
-          <AlertTriangle size={20} style={{ color: '#f43f5e' }} />
-          <h2 style={{ margin: 0 }}>Top 3 Reasons Customers Leave</h2>
-          <span style={{ fontSize: '0.7rem', fontWeight: 700, background: 'rgba(190,18,60,0.09)', color: '#be123c', padding: '0.14rem 0.5rem', borderRadius: '999px' }}>Key Factors</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.9rem' }}>
+          <AlertTriangle size={17} style={{ color: '#f43f5e' }} />
+          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 800 }}>Top 3 Reasons Customers Leave</h2>
+          <span style={{ fontSize: '0.66rem', fontWeight: 700, background: 'rgba(190,18,60,0.09)', color: '#be123c', padding: '0.12rem 0.45rem', borderRadius: '999px' }}>Key Factors</span>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
           {(() => {
             const topDrivers = (s?.top_drivers || []).slice(0, 3);
             const maxImportance = Math.max(...topDrivers.map(d => d.importance || 0), 0.01);
@@ -131,18 +131,18 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
                 <motion.div key={i} initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.1 }}
                   style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a', maxWidth: '60%' }}>
+                    <span style={{ fontWeight: 700, fontSize: '0.82rem', color: '#0f172a', maxWidth: '60%' }}>
                       {formatFeatureName(d.feature)}
                     </span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <span style={{ fontSize: '0.73rem', color: barColor, fontWeight: 700, whiteSpace: 'nowrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                      <span style={{ fontSize: '0.68rem', color: barColor, fontWeight: 700, whiteSpace: 'nowrap' }}>
                         {isIncrease ? 'High → churn' : 'Drop → churn'}
                       </span>
-                      <div style={{ textAlign: 'right', minWidth: '58px' }}>
-                        <div style={{ fontSize: '0.68rem', color: '#596579', fontWeight: 700 }}>
+                      <div style={{ textAlign: 'right', minWidth: '52px' }}>
+                        <div style={{ fontSize: '0.64rem', color: '#596579', fontWeight: 700 }}>
                           Weight
                         </div>
-                        <div style={{ fontWeight: 800, color: barColor, fontSize: '1.05rem', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+                        <div style={{ fontWeight: 800, color: barColor, fontSize: '0.94rem', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
                           {pct}%
                         </div>
                       </div>
@@ -243,16 +243,16 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
                 </ResponsiveContainer>
               </div>
               <div>
-                <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
                   {formatMetricPct(s?.metrics?.roc_auc)}
                 </div>
-                <div style={{ fontSize: '0.74rem', color: '#596579', fontWeight: 600, marginTop: '0.2rem' }} title="Technical name: ROC-AUC">Overall Accuracy</div>
+                <div style={{ fontSize: '0.7rem', color: '#596579', fontWeight: 600, marginTop: '0.18rem' }} title="Technical name: ROC-AUC">Overall Accuracy</div>
               </div>
             </div>
 
-            <div style={{ borderTop: '1px solid #eef2f6', paddingTop: '0.6rem', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <span style={{ fontSize: '0.76rem', color: '#475569', fontWeight: 600 }} title="Cross-validation average">Consistency Check</span>
-              <span style={{ fontSize: '1rem', fontWeight: 800, color: '#4338ca', fontVariantNumeric: 'tabular-nums' }}>
+            <div style={{ borderTop: '1px solid #eef2f6', paddingTop: '0.55rem', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <span style={{ fontSize: '0.72rem', color: '#475569', fontWeight: 600 }} title="Cross-validation average">Consistency Check</span>
+              <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#4338ca', fontVariantNumeric: 'tabular-nums' }}>
                 {s?.metrics?.cv_auc_mean ? `${(s.metrics.cv_auc_mean * 100).toFixed(1)}%` : 'N/A'}
               </span>
             </div>
@@ -289,8 +289,8 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
             </div>
 
             <div>
-              <div style={{ fontSize: '0.74rem', color: '#596579', fontWeight: 600 }}>Current Status</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: s?.metrics?.drift?.status === 'STABLE' ? '#047857' : s?.metrics?.drift?.status === 'LOW DRIFT' ? '#b45309' : '#be123c' }}>
+              <div style={{ fontSize: '0.7rem', color: '#596579', fontWeight: 600 }}>Current Status</div>
+              <div style={{ fontSize: '1.08rem', fontWeight: 800, color: s?.metrics?.drift?.status === 'STABLE' ? '#047857' : s?.metrics?.drift?.status === 'LOW DRIFT' ? '#b45309' : '#be123c' }}>
                 {s?.metrics?.drift?.status === 'STABLE' ? 'Fresh & Steady' : s?.metrics?.drift?.status === 'LOW DRIFT' ? 'Slightly Changed' : s?.metrics?.drift?.status ? 'Needs Refresh' : 'N/A'}
               </div>
               <div style={{ fontSize: '0.74rem', color: '#475569', marginTop: '0.15rem' }}>

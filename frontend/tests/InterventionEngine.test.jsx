@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import InterventionEngine from '../src/components/dashboard/InterventionEngine.jsx';
+import ActiveExperiments from '../src/components/dashboard/ActiveExperiments.jsx';
 import LiveTicker from '../src/components/dashboard/LiveTicker.jsx';
 import axios from 'axios';
 
@@ -127,5 +128,36 @@ describe('InterventionEngine', () => {
     } finally {
       globalThis.WebSocket = OriginalWebSocket;
     }
+  });
+
+  it('does not label 13%-16% risk segments as Stable in Cost & Return Planner fallback', async () => {
+    render(
+      <InterventionEngine
+        segments={{ 'Hibernating': 138, 'Champions': 114 }}
+        segChurn={[
+          { segment: 'Hibernating', avg_churn: 0.16, est_ltv: 2000, intervention_cost: 150 },
+          { segment: 'Champions', avg_churn: 0.01, est_ltv: 5000, intervention_cost: 150 },
+        ]}
+      />
+    );
+    expect(await screen.findByText(/Elevated \(16\.0%\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Stable \(1\.0%\)/i)).toBeInTheDocument();
+  });
+
+  it('promotes Proposed experiments to Running on Deploy New Experiment click', () => {
+    render(
+      <ActiveExperiments
+        hypotheses={[
+          { title: 'Exp One', driver: 'Recency', hypothesis: 'Test 1', expected_lift_pct: 5 },
+          { title: 'Exp Two', driver: 'Frequency', hypothesis: 'Test 2', expected_lift_pct: 4 },
+        ]}
+        metrics={{ total_users: 800, total_high_risk_users: 100 }}
+      />
+    );
+    expect(screen.getByText(/Proposed/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Deploy New Experiment/i }));
+    expect(screen.queryByText(/^Proposed$/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/^Running$/i)).toHaveLength(2);
+    expect(screen.getByRole('status')).toHaveTextContent(/Exp Two/i);
   });
 });

@@ -25,13 +25,13 @@ export default function FormulaTooltip({ formula, title = "Calculation Logic", c
               left: align === 'left' ? '0%' : align === 'right' ? 'auto' : '50%',
               right: align === 'right' ? '0%' : 'auto',
               transform: align === 'left' ? 'none' : align === 'right' ? 'none' : 'translateX(-50%)',
-              marginBottom: '12px',
+              marginBottom: '10px',
               zIndex: 100,
-              width: '240px',
+              width: 'min(235px, calc(100vw - 2.5rem))',
               background: '#ffffff',
               border: `1px solid ${color}30`,
               borderRadius: '12px',
-              padding: '12px',
+              padding: '10px 12px',
               boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
               pointerEvents: 'none'
             }}

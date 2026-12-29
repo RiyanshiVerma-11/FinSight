@@ -228,25 +228,35 @@ async def generate_llm_interventions(segment_stats, drivers):
 def _fallback_interventions(segment_stats, drivers):
     """Data-driven intervention fallback when LLM is unavailable."""
     top_driver = drivers[0].get('feature', 'Engagement') if drivers else 'Engagement'
+    avg_portfolio_churn = (
+        sum(float(s.get('avg_churn', 0) or 0) for s in segment_stats) / max(len(segment_stats), 1)
+        if segment_stats else 0.05
+    )
+    elevated_cutoff = max(0.08, min(0.20, avg_portfolio_churn * 1.4)) if avg_portfolio_churn < 0.18 else 0.20
+
     interventions = []
     for seg in segment_stats:
         name = seg.get('segment', 'Unknown')
-        churn = seg.get('avg_churn', 0)
-        monetary = seg.get('avg_monetary', 0)
-        count = seg.get('count', 0)
+        churn = float(seg.get('avg_churn', 0) or 0)
+        monetary = float(seg.get('avg_monetary', 0) or 0)
 
-        if churn > 0.6:
+        if churn >= 0.40 or churn >= max(0.25, avg_portfolio_churn * 2.2):
             cost = max(50, min(500, int(monetary * 0.1)))
             problem = f"Critical churn at {churn*100:.0f}% driven by {top_driver}"
             action = f"Emergency ₹{cost} cashback + priority support"
             reduction = 20
-        elif churn > 0.3:
+        elif churn >= 0.12 or churn >= elevated_cutoff:
             cost = max(50, min(200, int(monetary * 0.05)))
             problem = f"Elevated risk ({churn*100:.0f}%) with declining {top_driver.lower()}"
             action = f"Personalized ₹{cost} incentive + re-engagement sequence"
             reduction = 12
+        elif churn >= 0.04:
+            problem = f"Watch ({churn*100:.0f}%) — early {top_driver.lower()} drift"
+            action = "Proactive habit nudge + targeted reminder"
+            cost = 50
+            reduction = 7
         else:
-            problem = f"Stable ({churn*100:.0f}%) but growth opportunity"
+            problem = f"Stable ({churn*100:.0f}%) — protect & grow"
             action = "Loyalty tier upgrade + cross-sell premium products"
             cost = 75
             reduction = 5
@@ -310,7 +320,8 @@ def _fallback_roi_explanation(req_data):
     if req_data['is_profitable']:
         return f"This intervention is profitable. Saving {drop_pct:.1f}% of users in this segment recovers {fmt_ltv} in LTV, which easily covers the campaign cost of {fmt_cost}."
     elif ltv_val < 0:
-        return f"This scenario is not recommended. Instead of reducing churn, projected LTV impact drops by {fmt_ltv} while still costing {fmt_cost}."
+        fmt_loss = f"₹{abs(ltv_val):,.0f}"
+        return f"This scenario is not recommended. Instead of reducing churn, projected LTV impact drops by {fmt_loss} while still costing {fmt_cost}."
     else:
         return f"This intervention is not profitable. The campaign cost of {fmt_cost} is higher than the {fmt_ltv} we expect to save in customer LTV. We should reduce costs or target higher-value users."
 

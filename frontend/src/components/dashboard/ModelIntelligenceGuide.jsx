@@ -81,11 +81,11 @@ export default function ModelIntelligenceGuide({ isOpen, onClose }) {
 
           {/* Content */}
           <div style={{
-            padding: '2.5rem',
+            padding: '1.5rem',
             overflowY: 'auto',
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))',
-            gap: '2.5rem',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
+            gap: '1.5rem',
             background: '#f8fafc'
           }}>
             {/* 1. Behavioral Fingerprinting */}

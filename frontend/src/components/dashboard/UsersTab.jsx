@@ -93,26 +93,26 @@ export default function UsersTab({
       <div style={{ gridColumn: 'span 12' }} className="tour-ltv">
         <Section span={12} delay={0} initial={false}>
           {/* Header Row */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.85rem', marginBottom: '0.85rem' }}>
             <div>
-              <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Users size={20} style={{ color: '#4338ca' }} aria-hidden="true" /> Priority Accounts
+              <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '1rem', fontWeight: 800 }}>
+                <Users size={17} style={{ color: '#4338ca' }} aria-hidden="true" /> Priority Accounts
               </h2>
-              <p className="text-muted" style={{ fontSize: '0.8rem', marginTop: '0.25rem', marginBottom: 0 }}>
+              <p className="text-muted" style={{ fontSize: '0.74rem', marginTop: '0.2rem', marginBottom: 0 }}>
                 Showing {sortedAccounts.length.toLocaleString()} matching accounts · Click any row for spend trend &amp; RFM breakdown
               </p>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700 }}>High-Risk Customers</div>
-                <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#be123c', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700 }}>High-Risk Customers</div>
+                <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#be123c', fontVariantNumeric: 'tabular-nums' }}>
                   {s?.metrics?.total_high_risk_users || rawUsers.filter((u) => u.churn_probability >= riskThreshold).length}
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700 }}>Avg. 1-Yr Value</div>
-                <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#4338ca', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700 }}>Avg. 1-Yr Value</div>
+                <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#4338ca', fontVariantNumeric: 'tabular-nums' }}>
                   {formatCurrency(avgOneYrValue)}
                 </div>
               </div>
@@ -312,27 +312,27 @@ export default function UsersTab({
                         }}
                       >
                         <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                             <div style={{
-                              width: 34,
-                              height: 34,
-                              borderRadius: '9px',
+                              width: 28,
+                              height: 28,
+                              borderRadius: '8px',
                               background: `linear-gradient(135deg, ${COLORS[i % COLORS.length]}, ${COLORS[(i + 1) % COLORS.length]})`,
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
                               color: '#fff',
                               fontWeight: 700,
-                              fontSize: '0.78rem',
+                              fontSize: '0.72rem',
                               flexShrink: 0,
                             }}>
                               {String(u.user_id).slice(-2)}
                             </div>
                             <div style={{ minWidth: 0 }}>
-                              <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.88rem', fontVariantNumeric: 'tabular-nums' }}>
+                              <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.82rem', fontVariantNumeric: 'tabular-nums' }}>
                                 {u.user_id}
                               </div>
-                              <div style={{ fontSize: '0.71rem', color: '#596579', fontWeight: 600 }}>
+                              <div style={{ fontSize: '0.68rem', color: '#596579', fontWeight: 600 }}>
                                 {getPersona(u) || 'Account'} · #{i + 1}
                               </div>
                             </div>
@@ -340,56 +340,56 @@ export default function UsersTab({
                         </td>
 
                         <td>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                              <span style={{ fontWeight: 800, color: riskColor, fontSize: '0.86rem', fontVariantNumeric: 'tabular-nums' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                              <span style={{ fontWeight: 800, color: riskColor, fontSize: '0.8rem', fontVariantNumeric: 'tabular-nums' }}>
                                 Risk: {(prob * 100).toFixed(0)}%
                               </span>
                               <span style={{
-                                fontSize: '0.68rem',
+                                fontSize: '0.65rem',
                                 fontWeight: 700,
                                 color: '#475569',
                                 background: '#f1f5f9',
                                 border: '1px solid #e2e8f0',
-                                padding: '0.1rem 0.45rem',
+                                padding: '0.08rem 0.42rem',
                                 borderRadius: '999px',
                                 whiteSpace: 'nowrap',
                               }}>
                                 {trigger.pill}
                               </span>
-                              <span style={{ fontSize: '0.7rem', fontWeight: 700, color: riskColor }}>
+                              <span style={{ fontSize: '0.67rem', fontWeight: 700, color: riskColor }}>
                                 {riskLabel}
                               </span>
                             </div>
-                            <div className="churn-bar-track" style={{ width: '100%', maxWidth: '170px', height: 5, background: '#e2e8f0' }}>
+                            <div className="churn-bar-track" style={{ width: '100%', maxWidth: '155px', height: 5, background: '#e2e8f0' }}>
                               <div className="churn-bar-fill" style={{ width: `${Math.min(100, prob * 100)}%`, backgroundColor: riskColor }} />
                             </div>
                           </div>
                         </td>
 
                         <td>
-                          <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
+                          <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
                             {formatCurrency(u.monetary)}
                           </div>
-                          <div style={{ fontSize: '0.7rem', color: '#596579', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                          <div style={{ fontSize: '0.67rem', color: '#596579', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
                             At risk: {formatCurrency(u.revenue_at_risk ?? 0)}
                           </div>
                         </td>
 
                         <td>
-                          <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
+                          <div style={{ fontSize: '0.79rem', fontWeight: 700, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
                             {lastActiveStr}
                           </div>
                           {typeof u.frequency === 'number' && (
-                            <div style={{ fontSize: '0.7rem', color: '#596579', fontWeight: 600 }}>
+                            <div style={{ fontSize: '0.67rem', color: '#596579', fontWeight: 600 }}>
                               {Math.round(u.frequency)} txns
                             </div>
                           )}
                         </td>
 
                         <td>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-                            <span style={{ fontSize: '0.78rem', color: '#334155', fontWeight: 600, lineHeight: 1.35 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.45rem' }}>
+                            <span style={{ fontSize: '0.74rem', color: '#334155', fontWeight: 600, lineHeight: 1.35 }}>
                               {trigger.detail}
                             </span>
                             <ChevronRight size={15} color="#94a3b8" aria-hidden="true" style={{ flexShrink: 0 }} />

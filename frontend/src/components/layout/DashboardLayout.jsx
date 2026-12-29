@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import {
   Users, Activity, RefreshCw,
   Database, Download, Upload, FlaskConical,
-  Brain, Zap, FileText, LayoutDashboard, Award, AlertTriangle, Info, ChevronDown, Eye
+  Brain, Zap, FileText, LayoutDashboard, Award, AlertTriangle, Info, ChevronDown, Eye, Menu, X
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -54,6 +54,7 @@ export default function DashboardLayout({
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [datasetMenuOpen, setDatasetMenuOpen] = useState(false);
   const [showDatasetDrawer, setShowDatasetDrawer] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const exportMenuRef = useRef(null);
   const datasetMenuRef = useRef(null);
 
@@ -204,29 +205,53 @@ export default function DashboardLayout({
         data={data}
       />
 
+      {mobileNavOpen && (
+        <div
+          className="sidebar-mobile-backdrop"
+          aria-hidden="true"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      )}
+
       {/* ───────── Sidebar ───────── */}
-      <aside className="sidebar-container" aria-label="Sidebar">
+      <aside className={`sidebar-container ${mobileNavOpen ? 'mobile-open' : ''}`} aria-label="Sidebar">
         {/* Brand Logo */}
-        <button
-          type="button"
-          className="sidebar-brand"
-          style={{ cursor: 'pointer', background: 'transparent', border: 'none', borderBottom: '1px solid var(--border-light)', width: '100%', textAlign: 'left' }}
-          onClick={onShowLanding}
-          aria-label="Go to FinSight landing page"
-        >
-          <Activity size={24} strokeWidth={2.5} color="#4f46e5" aria-hidden="true" />
-          <div className="brand-text-group">
-            <span className="brand-title">Fin<span className="logo-gradient">Sight</span></span>
-            <span className="version-badge">{APP_VERSION}</span>
-          </div>
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', paddingBottom: '0.85rem', borderBottom: '1px solid var(--border-light)', marginBottom: '0.85rem' }}>
+          <button
+            type="button"
+            className="sidebar-brand"
+            style={{ cursor: 'pointer', background: 'transparent', border: 'none', paddingBottom: 0, borderBottom: 'none', marginBottom: 0, flex: 1, minWidth: 0, textAlign: 'left' }}
+            onClick={() => {
+              setMobileNavOpen(false);
+              onShowLanding();
+            }}
+            aria-label="Go to FinSight landing page"
+          >
+            <Activity size={24} strokeWidth={2.5} color="#4f46e5" aria-hidden="true" />
+            <div className="brand-text-group">
+              <span className="brand-title">Fin<span className="logo-gradient">Sight</span></span>
+              <span className="version-badge">{APP_VERSION}</span>
+            </div>
+          </button>
+          <button
+            type="button"
+            className="sidebar-mobile-close"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Close navigation menu"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
 
         {/* Clickable Dataset Status Pill -> Opens Inspect Dataset Drawer */}
         {data && (
           <button
             type="button"
             className="sidebar-dataset-badge"
-            onClick={() => setShowDatasetDrawer(true)}
+            onClick={() => {
+              setMobileNavOpen(false);
+              setShowDatasetDrawer(true);
+            }}
             title="Click to inspect raw data rows, column health & auto-mapping"
             style={{ cursor: 'pointer', width: '100%', justifyContent: 'space-between', textAlign: 'left' }}
           >
@@ -253,7 +278,10 @@ export default function DashboardLayout({
                 type="button"
                 id={`tab-${item.id}`}
                 key={item.id}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setMobileNavOpen(false);
+                }}
                 aria-current={isActive ? 'page' : undefined}
                 className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
               >
@@ -276,11 +304,23 @@ export default function DashboardLayout({
               Saved Campaigns: {campaignQueueCount}
             </div>
           )}
-          <button className="sidebar-footer-btn" onClick={() => setShowGuide(true)}>
+          <button
+            className="sidebar-footer-btn"
+            onClick={() => {
+              setMobileNavOpen(false);
+              setShowGuide(true);
+            }}
+          >
             <Brain size={16} color="#4338ca" aria-hidden="true" />
             <span>Help Guide</span>
           </button>
-          <button className="sidebar-footer-btn" onClick={onShowLanding}>
+          <button
+            className="sidebar-footer-btn"
+            onClick={() => {
+              setMobileNavOpen(false);
+              onShowLanding();
+            }}
+          >
             <Info size={16} color="#64748b" />
             <span>About Project</span>
           </button>
@@ -291,7 +331,16 @@ export default function DashboardLayout({
       <div className="main-content-wrapper">
         {/* Top Control Header */}
         <header className="top-control-bar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
+            <button
+              type="button"
+              className="mobile-nav-toggle"
+              aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileNavOpen}
+              onClick={() => setMobileNavOpen((v) => !v)}
+            >
+              <Menu size={18} aria-hidden="true" />
+            </button>
             <span className="active-tab-title">{activeNavItem.label}</span>
             {isSyncingLive && (
               <span

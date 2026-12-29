@@ -223,5 +223,25 @@ describe('WhatIfPanel', () => {
     vi.mocked(axios.post).mockRejectedValueOnce({ response: { data: { detail: 'Backend simulation error' } } });
     await userEvent.click(screen.getByRole('button', { name: /See Result/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Backend simulation error');
+
+    // Switching back to Manual clears stale result so mismatched campaign cost/AI text never co-exist
+    await userEvent.click(screen.getByRole('button', { name: /AI Strategic Presets/i }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('clears stale preset results when switching to Manual mode', async () => {
+    render(
+      <WhatIfPanel
+        segments={{ ...MOCK_SEGMENTS, 'About to Sleep': 56 }}
+        domain="upi"
+        segChurn={[{ segment: 'At Risk', avg_churn: 0.25, est_ltv: 99999, avg_monetary: 5000, intervention_cost: 378 }]}
+      />
+    );
+    await userEvent.click(screen.getByText(/Direct ₹100 Cashback Nudge/i).closest('button'));
+    await waitFor(() => {
+      expect(screen.getByText(/Retention ROI \(CAC vs LTV\)/i)).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('button', { name: /Manual/i }));
+    expect(screen.queryByText(/Retention ROI \(CAC vs LTV\)/i)).not.toBeInTheDocument();
   });
 });

@@ -189,23 +189,28 @@ export default function LandingPage({ onLaunchDashboard }) {
 
       {/* STICKY GLASSMORPHIC NAVBAR */}
       <header className="landing-navbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div className="landing-brand-row" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
           <div style={{
-            width: '36px', height: '36px', borderRadius: '0.75rem',
+            width: '34px', height: '34px', borderRadius: '0.7rem',
             background: 'linear-gradient(135deg, var(--primary), var(--secondary))',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: '#fff', boxShadow: '0 4px 12px rgba(99, 102, 241, 0.3)'
+            color: '#fff', boxShadow: '0 4px 12px rgba(99, 102, 241, 0.3)',
+            flexShrink: 0
           }}>
-            <Brain size={22} />
+            <Brain size={20} />
           </div>
-          <div>
-            <span style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem', minWidth: 0 }}>
+            <span style={{ fontSize: '1.2rem', fontWeight: 900, color: 'var(--text-primary)', letterSpacing: '-0.02em', lineHeight: 1.1 }}>
               Fin<span className="logo-gradient">Sight</span>
             </span>
-            <span style={{
-              fontSize: '0.68rem', fontWeight: 800, background: 'rgba(99, 102, 241, 0.1)',
-              color: 'var(--primary)', padding: '0.15rem 0.45rem', borderRadius: '1rem', marginLeft: '0.4rem'
-            }}>
+            <span
+              className="landing-version-pill"
+              style={{
+                fontSize: '0.68rem', fontWeight: 800, background: 'rgba(99, 102, 241, 0.1)',
+                color: 'var(--primary)', padding: '0.15rem 0.45rem', borderRadius: '1rem', marginLeft: '0.2rem',
+                whiteSpace: 'nowrap'
+              }}
+            >
               {APP_VERSION} Enterprise
             </span>
           </div>
@@ -219,37 +224,37 @@ export default function LandingPage({ onLaunchDashboard }) {
           <li><span onClick={() => scrollToSection('faq')} className="landing-nav-link">FAQ</span></li>
         </ul>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div className="landing-navbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexShrink: 0 }}>
           <button
             className="btn-outline"
             onClick={onLaunchDashboard}
-            style={{ fontSize: '0.85rem', padding: '0.5rem 1rem' }}
+            style={{ fontSize: '0.84rem', padding: '0.48rem 0.95rem', whiteSpace: 'nowrap' }}
           >
             Demo Mode
           </button>
           <button
             className="btn-primary"
             onClick={onLaunchDashboard}
-            style={{ fontSize: '0.85rem', padding: '0.5rem 1.25rem' }}
+            style={{ fontSize: '0.84rem', padding: '0.48rem 1.1rem', whiteSpace: 'nowrap' }}
           >
-            Launch Platform <ArrowRight size={16} />
+            Launch Platform <ArrowRight size={15} />
           </button>
         </div>
       </header>
 
       {/* HERO SECTION */}
       <motion.div
+        className="landing-hero-section"
         variants={containerVariants}
         initial="hidden"
         animate="visible"
         style={{
           textAlign: 'center',
-          padding: '4.5rem 1.5rem 3.5rem',
           borderRadius: 'var(--radius-2xl)',
           background: 'linear-gradient(180deg, rgba(99, 102, 241, 0.05) 0%, rgba(236, 72, 153, 0.02) 100%)',
           border: '1px solid rgba(226, 232, 240, 0.9)',
           boxShadow: '0 20px 40px rgba(0, 0, 0, 0.03)',
-          marginBottom: '5rem',
+          marginBottom: '4.5rem',
           position: 'relative',
           overflow: 'hidden'
         }}
@@ -265,13 +270,13 @@ export default function LandingPage({ onLaunchDashboard }) {
         </motion.div>
 
         <motion.h1
+          className="landing-hero-title"
           variants={itemVariants}
           style={{
-            fontSize: '3.6rem',
             fontWeight: 900,
             lineHeight: 1.1,
             letterSpacing: '-0.03em',
-            marginBottom: '1.5rem',
+            marginBottom: '1.35rem',
             color: 'var(--text-primary)'
           }}
         >
@@ -282,12 +287,12 @@ export default function LandingPage({ onLaunchDashboard }) {
         </motion.h1>
 
         <motion.p
+          className="landing-hero-subtitle"
           variants={itemVariants}
           style={{
-            fontSize: '1.25rem',
             color: 'var(--text-secondary)',
             maxWidth: '780px',
-            margin: '0 auto 2.5rem',
+            margin: '0 auto 2.25rem',
             lineHeight: 1.6
           }}
         >
@@ -422,7 +427,7 @@ export default function LandingPage({ onLaunchDashboard }) {
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '2rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '2rem' }}>
           <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-xl)', padding: '2.25rem', boxShadow: 'var(--shadow-sm)' }}>
             <div style={{ width: '52px', height: '52px', borderRadius: '1rem', background: 'rgba(244, 63, 94, 0.1)', color: 'var(--accent-rose)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1.5rem' }}>
               <ShieldAlert size={26} />
@@ -469,7 +474,7 @@ export default function LandingPage({ onLaunchDashboard }) {
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '3rem', alignItems: 'center' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '2.5rem', alignItems: 'center' }}>
           {/* Sliders Side */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
             <div>
@@ -609,7 +614,7 @@ export default function LandingPage({ onLaunchDashboard }) {
         </div>
 
         {/* Tab Body */}
-        <div style={{ padding: '2.5rem' }}>
+        <div className="landing-tab-body">
           <AnimatePresence mode="wait">
             {activeInfoTab === 'data' ? (
               <motion.div
@@ -632,23 +637,21 @@ export default function LandingPage({ onLaunchDashboard }) {
                   {schemas.map((s) => (
                     <div
                       key={s.id}
+                      className="landing-schema-card"
                       style={{
                         background: 'var(--bg-body)',
                         borderRadius: 'var(--radius-lg)',
-                        padding: '1.75rem',
+                        padding: '1.35rem',
                         border: '1px solid var(--border)',
-                        display: 'grid',
-                        gridTemplateColumns: '70px 1fr',
-                        gap: '1.25rem',
-                        alignItems: 'start'
+                        minWidth: 0
                       }}
                     >
-                      <div style={{ fontSize: '2.5rem', textAlign: 'center', alignSelf: 'center' }}>
+                      <div style={{ fontSize: '2.35rem', textAlign: 'center', alignSelf: 'center' }}>
                         {s.icon}
                       </div>
-                      <div>
+                      <div style={{ minWidth: 0 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
-                          <h4 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)' }}>{s.name}</h4>
+                          <h4 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)' }}>{s.name}</h4>
                           <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary)', background: 'rgba(99, 102, 241, 0.1)', padding: '0.25rem 0.65rem', borderRadius: '1rem' }}>
                             Auto-Detect Match
                           </span>
@@ -657,7 +660,7 @@ export default function LandingPage({ onLaunchDashboard }) {
                           {s.description}
                         </p>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', fontSize: '0.85rem', marginBottom: '1rem' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '1rem', fontSize: '0.85rem', marginBottom: '1rem' }}>
                           <div>
                             <strong style={{ color: 'var(--text-primary)' }}>Required Column Triggers:</strong>
                             <ul style={{ paddingLeft: '1.25rem', marginTop: '0.25rem', color: 'var(--text-secondary)' }}>

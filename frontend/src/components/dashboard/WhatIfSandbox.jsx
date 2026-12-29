@@ -536,24 +536,39 @@ export default function WhatIfSandbox({
   const netReturnAfterCost = predictedLTVGained - interventionCost;
   const isProfitable = predictedLTVGained >= interventionCost;
 
+  const rawAbsImpact = result ? Math.abs(result.absolute_reduction || churnImprovement) : 0;
+  const impactDecimals = rawAbsImpact > 0 && rawAbsImpact < 0.1 ? 2 : 1;
+
   return (
     <div>
       {/* Header Bar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Sliders size={20} style={{ color: '#8b5cf6' }} />
-          <h2 style={{ margin: 0 }}>Test What Happens</h2>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.65rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <Sliders size={17} style={{ color: '#8b5cf6' }} />
+          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 800 }}>Test What Happens</h2>
         </div>
         <div className="whatif-mode-toggle">
           <button
             className={`whatif-mode-btn ${mode === 'presets' ? 'active' : ''}`}
-            onClick={() => setMode('presets')}
+            onClick={() => {
+              setMode('presets');
+              setResult(null);
+              setRoiExplanation(null);
+              setAbTest(null);
+              setSimError(null);
+            }}
           >
             AI Strategic Presets
           </button>
           <button
             className={`whatif-mode-btn ${mode === 'campaign' ? 'active' : ''}`}
-            onClick={() => setMode('campaign')}
+            onClick={() => {
+              setMode('campaign');
+              setResult(null);
+              setRoiExplanation(null);
+              setAbTest(null);
+              setSimError(null);
+            }}
           >
             Campaigns
           </button>
@@ -563,19 +578,23 @@ export default function WhatIfSandbox({
               setMode('manual');
               setActivePreset(null);
               setActiveCampaign(null);
+              setResult(null);
+              setRoiExplanation(null);
+              setAbTest(null);
+              setSimError(null);
             }}
           >
             Manual
           </button>
         </div>
       </div>
-      <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1rem', marginTop: '-0.25rem' }}>
+      <p style={{ fontSize: '0.76rem', color: '#64748b', marginBottom: '0.8rem', marginTop: '-0.15rem' }}>
         Simulate business interventions and see predicted churn impact in real-time
       </p>
 
       {/* Target Segment Selector */}
-      <div style={{ marginBottom: '1rem' }}>
-        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.4rem' }}>
+      <div style={{ marginBottom: '0.8rem' }}>
+        <label style={{ display: 'block', fontSize: '0.69rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>
           Customer Group
         </label>
         <select
@@ -591,7 +610,7 @@ export default function WhatIfSandbox({
             if (newSeg) runSimulation(feature, delta, newSeg);
           }}
           className="select-dataset"
-          style={{ minWidth: '220px' }}
+          style={{ minWidth: 'min(100%, 210px)', fontSize: '0.8rem', padding: '0.45rem 2.1rem 0.45rem 0.75rem' }}
         >
           <option value="">Select Persona...</option>
           {segmentNames.map(sName => (
@@ -608,16 +627,16 @@ export default function WhatIfSandbox({
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
           style={{
-            marginBottom: '1.25rem',
-            padding: '0.85rem',
+            marginBottom: '0.9rem',
+            padding: '0.62rem 0.78rem',
             background: 'rgba(99,102,241,0.04)',
-            borderLeft: '4px solid var(--primary)',
+            borderLeft: '3px solid var(--primary)',
             borderRadius: '0 8px 8px 0',
-            fontSize: '0.85rem'
+            fontSize: '0.77rem'
           }}
         >
-          <div style={{ fontWeight: 800, color: 'var(--primary)', marginBottom: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <Users size={14} /> {PERSONA_DEFINITIONS[segment].label}
+          <div style={{ fontWeight: 800, color: 'var(--primary)', marginBottom: '0.15rem', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.76rem' }}>
+            <Users size={13} /> {PERSONA_DEFINITIONS[segment].label}
           </div>
           <div style={{ color: 'var(--text-secondary)', lineHeight: 1.4 }}>
             {PERSONA_DEFINITIONS[segment][currentDomain] || PERSONA_DEFINITIONS[segment].description}
@@ -629,11 +648,11 @@ export default function WhatIfSandbox({
       <AnimatePresence mode="wait">
         {mode === 'presets' ? (
           <motion.div key="presets" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
-            <p style={{ fontSize: '0.8rem', color: '#64748b', marginBottom: '1rem', marginTop: '-0.5rem', lineHeight: 1.4 }}>
-              <Sparkles size={13} style={{ color: 'var(--primary)', display: 'inline', verticalAlign: 'middle', marginRight: '0.25rem' }} />
-              <strong>AI Strategic Recommendations:</strong> Pre-configured business interventions aligned with Finsight's active churn hypotheses. Click any card to automatically target the segment and simulate predicted revenue recovery in real-time.
+            <p style={{ fontSize: '0.74rem', color: '#64748b', marginBottom: '0.75rem', marginTop: '-0.25rem', lineHeight: 1.4 }}>
+              <Sparkles size={12} style={{ color: 'var(--primary)', display: 'inline', verticalAlign: 'middle', marginRight: '0.25rem' }} />
+              <strong>AI Strategic Recommendations:</strong> Pre-configured business interventions aligned with Finsight's active churn hypotheses. Click any card to simulate predicted recovery.
             </p>
-            <div className="campaign-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
+            <div className="campaign-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 205px), 1fr))', gap: '0.7rem' }}>
               {allPresets.map((p) => {
                 const Icon = p.icon || Sparkles;
                 const isActive = activePreset?.id === p.id;
@@ -642,70 +661,70 @@ export default function WhatIfSandbox({
                     key={p.id}
                     className={`campaign-card ${isActive ? 'campaign-card--active' : ''}`}
                     onClick={() => selectPreset(p)}
-                    whileHover={{ scale: 1.02, y: -2 }}
-                    whileTap={{ scale: 0.98 }}
+                    whileHover={{ scale: 1.01, y: -1 }}
+                    whileTap={{ scale: 0.99 }}
                     style={{
                       textAlign: 'left',
                       alignItems: 'flex-start',
-                      padding: '1.25rem',
-                      minHeight: '170px',
+                      padding: '0.85rem 0.9rem',
+                      minHeight: '126px',
                       display: 'flex',
                       flexDirection: 'column',
                       justifyContent: 'space-between',
-                      borderWidth: '2px',
+                      borderWidth: '1.5px',
                       borderColor: isActive ? 'var(--primary)' : 'var(--border)',
                       background: isActive ? 'rgba(99, 102, 241, 0.03)' : 'var(--bg-card)'
                     }}
                   >
                     <div style={{ width: '100%' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginBottom: '0.5rem' }}>
-                        <div className="campaign-card-icon" style={{ margin: 0 }}><Icon size={16} /></div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginBottom: '0.4rem' }}>
+                        <div className="campaign-card-icon" style={{ margin: 0, width: 30, height: 30 }}><Icon size={14} /></div>
                         <span className="badge" style={{
                           background: isActive ? 'rgba(99,102,241,0.1)' : 'rgba(99,102,241,0.06)',
                           color: 'var(--primary)',
-                          fontSize: '0.62rem',
-                          padding: '0.15rem 0.45rem',
+                          fontSize: '0.58rem',
+                          padding: '0.12rem 0.4rem',
                           textTransform: 'uppercase',
                           fontWeight: 800
                         }}>
                           {p.badge}
                         </span>
                       </div>
-                      <div className="campaign-card-label" style={{ fontSize: '0.88rem', fontWeight: 800, marginBottom: '0.25rem' }}>{p.title}</div>
+                      <div className="campaign-card-label" style={{ fontSize: '0.8rem', fontWeight: 800, marginBottom: '0.2rem' }}>{p.title}</div>
 
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', margin: '0.4rem 0 0.5rem' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', margin: '0.3rem 0 0.4rem' }}>
                         {(() => {
                           const resolvedSeg = targetSegmentOrSegment(p.segment) || p.segment;
                           return (
-                            <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.1rem 0.35rem', borderRadius: '4px', background: 'rgba(245,158,11,0.08)', color: '#d97706', border: '1px solid rgba(245,158,11,0.15)' }}>
+                            <span style={{ fontSize: '0.64rem', fontWeight: 700, padding: '0.08rem 0.32rem', borderRadius: '4px', background: 'rgba(245,158,11,0.08)', color: '#d97706', border: '1px solid rgba(245,158,11,0.15)' }}>
                               Target: {PERSONA_DEFINITIONS[resolvedSeg]?.label || resolvedSeg}
                             </span>
                           );
                         })()}
-                        <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.1rem 0.35rem', borderRadius: '4px', background: 'rgba(16,185,129,0.08)', color: '#059669', border: '1px solid rgba(16,185,129,0.15)' }}>
+                        <span style={{ fontSize: '0.64rem', fontWeight: 700, padding: '0.08rem 0.32rem', borderRadius: '4px', background: 'rgba(16,185,129,0.08)', color: '#059669', border: '1px solid rgba(16,185,129,0.15)' }}>
                           {FEATURE_LABEL_MAP[p.feature] || p.feature} {p.delta > 0 ? '+' : ''}{p.delta}%
                         </span>
                       </div>
 
-                      <div className="campaign-card-desc" style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', lineHeight: 1.4, marginTop: '0.25rem' }}>
+                      <div className="campaign-card-desc" style={{ fontSize: '0.69rem', color: 'var(--text-secondary)', lineHeight: 1.38, marginTop: '0.2rem' }}>
                         {p.description}
                       </div>
                     </div>
 
-                    {isActive && <div className="campaign-card-check" style={{ top: '1.25rem', right: '1.25rem' }}>✓</div>}
+                    {isActive && <div className="campaign-card-check" style={{ top: '0.8rem', right: '0.85rem' }}>✓</div>}
                   </motion.button>
                 );
               })}
             </div>
             {activePreset && (
-              <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.25rem', alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: '0.6rem', marginTop: '0.85rem', alignItems: 'center' }}>
                 <button
                   className="btn-primary"
                   onClick={() => selectPreset(activePreset)}
                   disabled={loading}
-                  style={{ flex: 1, justifyContent: 'center' }}
+                  style={{ flex: 1, justifyContent: 'center', padding: '0.48rem 0.9rem', fontSize: '0.78rem' }}
                 >
-                  <Play size={16} />{loading ? 'Running Simulation...' : `Re-run "${activePreset.title}" Preset`}
+                  <Play size={14} />{loading ? 'Running Simulation...' : `Re-run "${activePreset.title}" Preset`}
                 </button>
               </div>
             )}
@@ -721,10 +740,10 @@ export default function WhatIfSandbox({
                     key={c.id}
                     className={`campaign-card ${isActive ? 'campaign-card--active' : ''}`}
                     onClick={() => selectCampaign(c)}
-                    whileHover={{ scale: 1.02, y: -2 }}
-                    whileTap={{ scale: 0.98 }}
+                    whileHover={{ scale: 1.01, y: -1 }}
+                    whileTap={{ scale: 0.99 }}
                   >
-                    <div className="campaign-card-icon"><Icon size={18} /></div>
+                    <div className="campaign-card-icon"><Icon size={16} /></div>
                     <div className="campaign-card-label">{c.label}</div>
                     <div className="campaign-card-desc">{c.description}</div>
                     {isActive && <div className="campaign-card-check">✓</div>}
@@ -732,14 +751,14 @@ export default function WhatIfSandbox({
                 );
               })}
             </div>
-            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: '0.6rem', marginTop: '0.8rem', alignItems: 'center' }}>
               <button
                 className="btn-primary"
                 onClick={() => activeCampaign && runSimulation(activeCampaign.feature, activeCampaign.delta, undefined, activeCampaign)}
                 disabled={loading || !segment || !activeCampaign}
-                style={{ flex: 1 }}
+                style={{ flex: 1, justifyContent: 'center', padding: '0.48rem 0.9rem', fontSize: '0.78rem' }}
               >
-                <Play size={16} />{loading ? 'Simulating...' : `Run "${activeCampaign?.label || 'Campaign'}"`}
+                <Play size={14} />{loading ? 'Simulating...' : `Run "${activeCampaign?.label || 'Campaign'}"`}
               </button>
             </div>
           </motion.div>
@@ -757,6 +776,7 @@ export default function WhatIfSandbox({
                     if (segment) runSimulation(e.target.value, delta, segment, null);
                   }}
                   className="select-dataset"
+                  style={{ fontSize: '0.8rem', padding: '0.45rem 2.1rem 0.45rem 0.75rem', width: '100%' }}
                 >
                   {datasetFeatures.map(f => (
                     <option key={f.id} value={f.id}>
@@ -777,7 +797,7 @@ export default function WhatIfSandbox({
                   }}
                   style={{ width: '100%', accentColor: '#6366f1' }}
                 />
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: '#596579' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: '#596579' }}>
                   <span>-50%</span><span>0%</span><span>+100%</span>
                 </div>
               </div>
@@ -789,9 +809,9 @@ export default function WhatIfSandbox({
                   runSimulation(feature, delta, segment, null);
                 }}
                 disabled={loading || !segment}
-                style={{ height: 'fit-content', alignSelf: 'flex-end' }}
+                style={{ height: 'fit-content', alignSelf: 'flex-end', padding: '0.48rem 0.9rem', fontSize: '0.78rem' }}
               >
-                <Play size={16} />{loading ? 'Checking...' : 'See Result'}
+                <Play size={14} />{loading ? 'Checking...' : 'See Result'}
               </button>
             </div>
           </motion.div>
@@ -874,7 +894,7 @@ export default function WhatIfSandbox({
             </FormulaTooltip>
 
             {/* Metric Cards Row */}
-            <div className="whatif-result-cards" style={{ marginTop: '1rem', display: 'grid', gridTemplateColumns: '1fr auto 1fr 1.2fr 1fr', gap: '0.75rem', alignItems: 'stretch' }}>
+            <div className="whatif-metrics-grid">
               <FormulaTooltip formula="Base churn rate for this segment before any modification.">
                 <div className="whatif-card" style={{ cursor: 'help', height: '100%' }}>
                   <div className="whatif-card-label">Original Churn</div>
@@ -883,7 +903,7 @@ export default function WhatIfSandbox({
                   </div>
                 </div>
               </FormulaTooltip>
-              <ArrowRight size={24} style={{ color: '#596579', alignSelf: 'center' }} aria-hidden="true" />
+              <ArrowRight className="whatif-metrics-arrow" size={17} style={{ color: '#596579', alignSelf: 'center' }} aria-hidden="true" />
               <FormulaTooltip formula="New churn rate predicted after applying the feature delta.">
                 <div className="whatif-card" style={{ cursor: 'help', height: '100%' }}>
                   <div className="whatif-card-label">Simulated Churn</div>
@@ -899,8 +919,8 @@ export default function WhatIfSandbox({
               >
                 <div
                   className={`whatif-card whatif-card--highlight ${churnOutcome === 'positive'
-                      ? 'whatif-card--green'
-                      : (churnOutcome === 'negative' ? 'whatif-card--red' : '')
+                    ? 'whatif-card--green'
+                    : (churnOutcome === 'negative' ? 'whatif-card--red' : '')
                     }`}
                   style={{
                     cursor: 'help',
@@ -910,16 +930,16 @@ export default function WhatIfSandbox({
                   }}
                 >
                   <div className="whatif-card-label">
-                    <TrendingDown size={14} /> Absolute Churn Impact
+                    <TrendingDown size={13} /> Absolute Churn Impact
                   </div>
                   <div className="whatif-card-value" style={{ color: churnOutcome === 'positive' ? '#10b981' : (churnOutcome === 'negative' ? '#f43f5e' : '#64748b') }}>
-                    <AnimatedNumber value={Math.abs(result.absolute_reduction || churnImprovement)} suffix="%" decimals={1} />
+                    <AnimatedNumber value={rawAbsImpact} suffix="%" decimals={impactDecimals} />
                   </div>
                   <div style={{
-                    fontSize: '0.65rem',
+                    fontSize: '0.62rem',
                     fontWeight: 800,
                     color: churnOutcome === 'positive' ? '#10b981' : (churnOutcome === 'negative' ? '#f43f5e' : '#64748b'),
-                    marginTop: '0.2rem',
+                    marginTop: '0.18rem',
                     textTransform: 'uppercase'
                   }}>
                     {churnOutcome === 'positive'
@@ -931,7 +951,7 @@ export default function WhatIfSandbox({
 
               <FormulaTooltip formula="Total unique users belonging to the selected segment.">
                 <div className="whatif-card" style={{ cursor: 'help', height: '100%' }}>
-                  <div className="whatif-card-label"><Users size={14} /> Users Affected</div>
+                  <div className="whatif-card-label"><Users size={13} /> Users Affected</div>
                   <div className="whatif-card-value">
                     <AnimatedNumber value={result.users_affected} decimals={0} />
                   </div>
@@ -944,16 +964,16 @@ export default function WhatIfSandbox({
               formula="Net ROI = 365-Day LTV Impact - Campaign Cost. LTV Impact = Σ (Churn Delta × Monetary Velocity × 365)"
               color={isProfitable ? '#10b981' : '#f43f5e'}
             >
-              <div style={{ marginTop: '1rem', background: 'var(--bg-input)', padding: '1rem', borderRadius: '0.5rem', border: `1px solid ${isProfitable ? 'rgba(16,185,129,0.3)' : 'rgba(244,63,94,0.3)'}`, cursor: 'help' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                  <strong style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}>
-                    <DollarSign size={16} style={{ color: isProfitable ? '#10b981' : '#f43f5e' }} /> Retention ROI (CAC vs LTV)
+              <div style={{ marginTop: '0.75rem', background: 'var(--bg-input)', padding: '0.75rem 0.9rem', borderRadius: '0.5rem', border: `1px solid ${isProfitable ? 'rgba(16,185,129,0.3)' : 'rgba(244,63,94,0.3)'}`, cursor: 'help' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '0.4rem' }}>
+                  <strong style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem' }}>
+                    <DollarSign size={14} style={{ color: isProfitable ? '#10b981' : '#f43f5e' }} /> Retention ROI (CAC vs LTV)
                   </strong>
-                  <span style={{ fontSize: '0.7rem', fontWeight: 800, color: isProfitable ? '#10b981' : '#f43f5e', background: isProfitable ? 'rgba(16,185,129,0.1)' : 'rgba(244,63,94,0.1)', padding: '0.2rem 0.5rem', borderRadius: '1rem' }}>
+                  <span style={{ fontSize: '0.64rem', fontWeight: 800, color: isProfitable ? '#10b981' : '#f43f5e', background: isProfitable ? 'rgba(16,185,129,0.1)' : 'rgba(244,63,94,0.1)', padding: '0.16rem 0.45rem', borderRadius: '1rem' }}>
                     {isProfitable ? 'HIGH ROI' : 'LOW ROI / NON-PROFITABLE'}
                   </span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.45rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                   <span>Total Campaign Cost: <strong style={{ color: '#f43f5e' }}>₹{interventionCost.toLocaleString('en-IN')}</strong></span>
                   <span>
                     {predictedLTVGained < 0 ? '365d LTV Impact: ' : '365d LTV Saved: '}
@@ -967,7 +987,7 @@ export default function WhatIfSandbox({
                     </strong>
                   </span>
                 </div>
-                <div style={{ marginTop: '0.5rem', fontSize: '0.75rem', fontWeight: 600, color: isProfitable ? '#059669' : '#e11d48' }}>
+                <div style={{ marginTop: '0.4rem', fontSize: '0.71rem', fontWeight: 600, color: isProfitable ? '#059669' : '#e11d48' }}>
                   {isProfitable
                     ? 'System Action: Profitable to retain. The value of users saved exceeds intervention cost.'
                     : 'System Action: Flagged. The cost of this intervention is higher than the expected LTV recovery.'}
@@ -979,36 +999,36 @@ export default function WhatIfSandbox({
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
-                style={{ marginTop: '1rem', background: 'rgba(99,102,241,0.05)', border: '1px dashed rgba(99,102,241,0.3)', padding: '0.85rem 1rem', borderRadius: '0.5rem', display: 'flex', gap: '0.75rem', alignItems: 'flex-start' }}
+                style={{ marginTop: '0.75rem', background: 'rgba(99,102,241,0.05)', border: '1px dashed rgba(99,102,241,0.3)', padding: '0.7rem 0.85rem', borderRadius: '0.5rem', display: 'flex', gap: '0.6rem', alignItems: 'flex-start' }}
               >
-                <div style={{ background: 'var(--primary)', padding: '0.25rem', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Zap size={14} color="#fff" />
+                <div style={{ background: 'var(--primary)', padding: '0.22rem', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <Zap size={12} color="#fff" />
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.25rem' }}>AI Strategic Analysis</div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5, fontWeight: 500 }}>
+                  <div style={{ fontSize: '0.65rem', fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.18rem' }}>AI Strategic Analysis</div>
+                  <div style={{ fontSize: '0.77rem', color: 'var(--text-secondary)', lineHeight: 1.45, fontWeight: 500 }}>
                     {roiExplanation}
                   </div>
                 </div>
               </motion.div>
             )}
 
-            <div className="whatif-recommendation" style={{ marginTop: '1rem', position: 'relative' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                <strong>What We Recommend:</strong>
-                <span style={{ fontSize: '0.65rem', fontWeight: 800, color: 'var(--primary)', background: 'rgba(99,102,241,0.1)', padding: '0.15rem 0.5rem', borderRadius: '1rem' }}>
+            <div className="whatif-recommendation" style={{ marginTop: '0.75rem', position: 'relative' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', flexWrap: 'wrap', gap: '0.35rem' }}>
+                <strong style={{ fontSize: '0.76rem' }}>What We Recommend:</strong>
+                <span style={{ fontSize: '0.62rem', fontWeight: 800, color: 'var(--primary)', background: 'rgba(99,102,241,0.1)', padding: '0.12rem 0.45rem', borderRadius: '1rem' }}>
                   MODEL EVIDENCE: {(result.feature_importance * 100).toFixed(1)}%
                 </span>
               </div>
               {result.recommendation}
-              <div style={{ marginTop: '0.75rem', height: '4px', background: 'rgba(0,0,0,0.05)', borderRadius: '2px', overflow: 'hidden' }}>
+              <div style={{ marginTop: '0.55rem', height: '4px', background: 'rgba(0,0,0,0.05)', borderRadius: '2px', overflow: 'hidden' }}>
                 <motion.div
                   initial={{ width: 0 }}
                   animate={{ width: `${result.feature_importance * 100}%` }}
                   style={{ height: '100%', background: 'var(--primary)', borderRadius: '2px' }}
                 />
               </div>
-              <div style={{ fontSize: '0.7rem', color: '#596579', marginTop: '0.35rem', fontStyle: 'italic' }}>
+              <div style={{ fontSize: '0.67rem', color: '#596579', marginTop: '0.28rem', fontStyle: 'italic' }}>
                 *This simulation is grounded in features that contribute {(result.feature_importance * 100).toFixed(1)}% to the model's decision-making logic.
               </div>
             </div>
@@ -1019,22 +1039,22 @@ export default function WhatIfSandbox({
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 style={{
-                  marginTop: '0.75rem',
+                  marginTop: '0.65rem',
                   background: 'rgba(245, 158, 11, 0.08)',
                   border: '1px solid rgba(245, 158, 11, 0.3)',
-                  padding: '0.75rem 1rem',
+                  padding: '0.65rem 0.85rem',
                   borderRadius: '0.5rem',
                   display: 'flex',
-                  gap: '0.5rem',
+                  gap: '0.45rem',
                   alignItems: 'flex-start'
                 }}
               >
-                <span style={{ fontSize: '1rem', flexShrink: 0 }}>⚠️</span>
+                <span style={{ fontSize: '0.9rem', flexShrink: 0 }}>⚠️</span>
                 <div>
-                  <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#f59e0b', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.2rem' }}>
+                  <div style={{ fontSize: '0.66rem', fontWeight: 800, color: '#b45309', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.15rem' }}>
                     Model Transparency Note
                   </div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
                     {result.model_limitation_note}
                   </div>
                 </div>
@@ -1042,17 +1062,17 @@ export default function WhatIfSandbox({
             )}
 
             {/* A/B Test Simulator */}
-            <div style={{ marginTop: '1.25rem' }}>
+            <div style={{ marginTop: '0.9rem' }}>
               {!abTest ? (
-                <button className="btn-outline" onClick={generateAbTest} style={{ width: '100%', justifyContent: 'center', borderStyle: 'dashed' }}>
-                  <FlaskConical size={16} /> Design A/B Test for this Hypothesis
+                <button className="btn-outline" onClick={generateAbTest} style={{ width: '100%', justifyContent: 'center', borderStyle: 'dashed', fontSize: '0.78rem', padding: '0.48rem 0.85rem' }}>
+                  <FlaskConical size={14} /> Design A/B Test for this Hypothesis
                 </button>
               ) : (
-                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.05), rgba(16,185,129,0.05))', border: '1px solid rgba(99,102,241,0.2)', padding: '1rem', borderRadius: '0.5rem' }}>
-                  <h4 style={{ margin: '0 0 0.5rem 0', display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#6366f1' }}>
-                    <FlaskConical size={16} /> Recommended A/B Test Design
+                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.05), rgba(16,185,129,0.05))', border: '1px solid rgba(99,102,241,0.2)', padding: '0.8rem', borderRadius: '0.5rem' }}>
+                  <h4 style={{ margin: '0 0 0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#6366f1', fontSize: '0.82rem' }}>
+                    <FlaskConical size={14} /> Recommended A/B Test Design
                   </h4>
-                  <p style={{ fontSize: '0.8rem', margin: 0, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  <p style={{ fontSize: '0.75rem', margin: 0, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
                     To achieve <strong>{abTest.confidence}% statistical significance</strong>, test this intervention on a random holdout group of <strong>{abTest.sampleSize.toLocaleString('en-IN')} users</strong> (Control) vs <strong>{abTest.sampleSize.toLocaleString('en-IN')} users</strong> (Variant). Run the experiment for <strong>{abTest.duration} days</strong> to account for weekly seasonality.
                   </p>
                 </motion.div>

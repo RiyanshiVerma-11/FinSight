@@ -57,12 +57,13 @@ function RecommendationCard({ rec, bucketMeta, domain, onViewAccounts }) {
         background: '#ffffff',
         border: '1px solid #e2e8f0',
         borderLeft: `4px solid ${bucketMeta.accent}`,
-        borderRadius: '12px',
-        padding: '1rem 1.1rem',
+        borderRadius: '10px',
+        padding: '0.82rem 0.95rem',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        gap: '0.75rem',
+        gap: '0.6rem',
+        minWidth: 0,
         boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
       }}
     >
@@ -100,10 +101,10 @@ function RecommendationCard({ rec, bucketMeta, domain, onViewAccounts }) {
           </div>
         </div>
 
-        <h4 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.3 }}>
+        <h4 style={{ margin: 0, fontSize: '0.88rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.3 }}>
           {rec.title}
         </h4>
-        <p style={{ margin: 0, fontSize: '0.82rem', fontWeight: 600, color: '#334155', lineHeight: 1.45 }}>
+        <p style={{ margin: 0, fontSize: '0.76rem', fontWeight: 600, color: '#334155', lineHeight: 1.45 }}>
           {rec.summary}
         </p>
       </div>
@@ -266,15 +267,15 @@ export default function ActionRecommendations({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.65rem' }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Sparkles size={18} style={{ color: '#4338ca' }} aria-hidden="true" />
-            <h2 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 800, color: '#0f172a' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <Sparkles size={16} style={{ color: '#4338ca' }} aria-hidden="true" />
+            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#0f172a' }}>
               Action Recommendations
             </h2>
           </div>
-          <p style={{ margin: '0.2rem 0 0', fontSize: '0.78rem', color: '#596579', fontWeight: 500 }}>
+          <p style={{ margin: '0.15rem 0 0', fontSize: '0.74rem', color: '#596579', fontWeight: 500 }}>
             Prioritized into action buckets — jump straight to affected accounts or copy a ready-to-send message.
           </p>
         </div>
@@ -285,47 +286,48 @@ export default function ActionRecommendations({
             className="btn-outline"
             onClick={onGenerateAi}
             disabled={llmLoading}
+            style={{ fontSize: '0.74rem', padding: '0.4rem 0.8rem' }}
           >
-            <Zap size={13} aria-hidden="true" /> {llmLoading ? 'Generating...' : 'AI Generate'}
+            <Zap size={12} aria-hidden="true" /> {llmLoading ? 'Generating...' : 'AI Generate'}
           </button>
         )}
       </div>
 
       {/* Priority Buckets */}
       {visibleBuckets.length === 0 ? (
-        <p style={{ margin: 0, fontSize: '0.84rem', color: '#596579' }}>
+        <p style={{ margin: 0, fontSize: '0.78rem', color: '#596579' }}>
           No recommendations generated for the active dataset yet.
         </p>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
           {visibleBuckets.map((meta) => {
             const Icon = meta.icon;
             const list = buckets[meta.key] || [];
             return (
-              <section key={meta.key} aria-label={meta.title} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.45rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Icon size={16} style={{ color: meta.accent }} aria-hidden="true" />
-                    <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#0f172a' }}>
+              <section key={meta.key} aria-label={meta.title} style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.4rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.4rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                    <Icon size={15} style={{ color: meta.accent }} aria-hidden="true" />
+                    <h3 style={{ margin: 0, fontSize: '0.88rem', fontWeight: 800, color: '#0f172a' }}>
                       {meta.title}
                     </h3>
                     <span style={{
-                      fontSize: '0.7rem',
+                      fontSize: '0.66rem',
                       fontWeight: 800,
                       background: meta.badgeBg,
                       color: meta.accent,
-                      padding: '0.12rem 0.48rem',
+                      padding: '0.1rem 0.44rem',
                       borderRadius: '999px',
                     }}>
                       {list.length}
                     </span>
                   </div>
-                  <span style={{ fontSize: '0.74rem', color: '#596579', fontWeight: 500 }}>
+                  <span style={{ fontSize: '0.71rem', color: '#596579', fontWeight: 500 }}>
                     {meta.subtitle}
                   </span>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '0.95rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 270px), 1fr))', gap: '0.8rem' }}>
                   {list.map((rec) => (
                     <RecommendationCard
                       key={rec.id}
