@@ -358,8 +358,8 @@ export default function ExecutiveDashboard({
               </span>
             </div>
           </div>
-          <div style={{ height: 190 }} role="img" aria-label="Area chart comparing baseline churn forecast against FinSight intervention forecast over six months">
-            <ResponsiveContainer width="100%" height="100%">
+          <div style={{ width: '100%', minWidth: 0, height: 190 }} role="img" aria-label="Area chart comparing baseline churn forecast against FinSight intervention forecast over six months">
+            <ResponsiveContainer width="100%" height={190} minWidth={0}>
               <AreaChart data={forecastData} margin={{ top: 8, right: 12, left: -14, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorBaseline" x1="0" y1="0" x2="0" y2="1">
@@ -375,8 +375,8 @@ export default function ExecutiveDashboard({
                 <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fontWeight: 600, fill: '#475569' }} dy={6} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#596579' }} tickFormatter={(v) => `${v}%`} />
                 <Tooltip content={<CustomTooltip />} />
-                <Area type="monotone" dataKey="baseline" stroke="#e11d48" strokeWidth={2.5} fillOpacity={1} fill="url(#colorBaseline)" name="No Intervention" />
-                <Area type="monotone" dataKey="risk" stroke="#059669" strokeWidth={2.5} fillOpacity={1} fill="url(#colorOptimized)" name="With FinSight" />
+                <Area type="monotone" dataKey="baseline" stroke="#e11d48" strokeWidth={2.5} fillOpacity={1} fill="url(#colorBaseline)" name="No Intervention" isAnimationActive={false} />
+                <Area type="monotone" dataKey="risk" stroke="#059669" strokeWidth={2.5} fillOpacity={1} fill="url(#colorOptimized)" name="With FinSight" isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -449,8 +449,8 @@ export default function ExecutiveDashboard({
             <h2 style={{ margin: 0, fontWeight: 800, fontSize: '0.96rem', color: '#0f172a' }}>Revenue at Risk by Group</h2>
             <span style={{ fontSize: '0.72rem', color: '#596579', fontWeight: 600 }}>Click bar for details</span>
           </div>
-          <div style={{ height: 185, flex: 1 }} role="img" aria-label="Horizontal bar chart of revenue at risk by customer group">
-            <ResponsiveContainer width="100%" height="100%">
+          <div style={{ width: '100%', minWidth: 0, height: 185 }} role="img" aria-label="Horizontal bar chart of revenue at risk by customer group">
+            <ResponsiveContainer width="100%" height={185} minWidth={0}>
               <BarChart data={segmentsByRevenue} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
                 <XAxis type="number" hide />
                 <YAxis
@@ -467,6 +467,7 @@ export default function ExecutiveDashboard({
                   name="Revenue at Risk"
                   radius={[0, 5, 5, 0]}
                   cursor="pointer"
+                  isAnimationActive={false}
                   onClick={(barData) => barData?.segment && toggleSegmentFilter(barData.segment)}
                 >
                   {segmentsByRevenue.map((entry, idx) => (
@@ -489,8 +490,8 @@ export default function ExecutiveDashboard({
             <span style={{ fontSize: '0.72rem', color: '#596579', fontWeight: 600 }}>Click group for details</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', flex: 1 }}>
-            <div style={{ width: 150, height: 150, margin: '0 auto' }} role="img" aria-label="Donut chart showing customer counts across segments">
-              <ResponsiveContainer width="100%" height="100%">
+            <div style={{ width: 150, height: 150, margin: '0 auto', flexShrink: 0 }} role="img" aria-label="Donut chart showing customer counts across segments">
+              <ResponsiveContainer width={150} height={150}>
                 <PieChart>
                   <Pie
                     data={enrichedSegments}
@@ -500,6 +501,7 @@ export default function ExecutiveDashboard({
                     dataKey="count"
                     nameKey="displayLabel"
                     cursor="pointer"
+                    isAnimationActive={false}
                     onClick={(slice) => slice?.segment && toggleSegmentFilter(slice.segment)}
                   >
                     {enrichedSegments.map((entry, index) => (

@@ -197,13 +197,13 @@ export default function OverviewTab({
           <p style={{ fontSize: '0.76rem', color: '#596579', margin: '0 0 0.65rem' }}>
             User count across each behavioral group.
           </p>
-          <div className="chart-wrapper" style={{ height: 220, background: 'transparent' }} role="img" aria-label="Bar chart of user counts by customer segment">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="chart-wrapper" style={{ height: 220, width: '100%', minWidth: 0, background: 'transparent' }} role="img" aria-label="Bar chart of user counts by customer segment">
+            <ResponsiveContainer width="100%" height={220} minWidth={0}>
               <BarChart data={segmentData}>
                 <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#334155', fontSize: 12, fontWeight: 700 }} tickFormatter={segmentToPersona} dy={6} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fill: '#596579', fontSize: 11 }} />
                 <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(15,23,42,0.03)' }} />
-                <Bar dataKey="value" radius={[6, 6, 0, 0]} name="Users">
+                <Bar dataKey="value" radius={[6, 6, 0, 0]} name="Users" isAnimationActive={false}>
                   {segmentData.map((entry, i) => <Cell key={i} fill={SEGMENT_COLORS[entry.name] || COLORS[i % COLORS.length]} />)}
                 </Bar>
               </BarChart>
@@ -218,10 +218,10 @@ export default function OverviewTab({
           <p style={{ fontSize: '0.76rem', color: '#596579', margin: '0 0 0.65rem' }}>
             Share of users by lifecycle stage.
           </p>
-          <div className="chart-wrapper" style={{ height: 220 }} role="img" aria-label="Donut chart of lifecycle distribution">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="chart-wrapper" style={{ height: 220, width: '100%', minWidth: 0 }} role="img" aria-label="Donut chart of lifecycle distribution">
+            <ResponsiveContainer width="100%" height={220} minWidth={0}>
               <PieChart>
-                <Pie data={lifecycleData} cx="50%" cy="46%" innerRadius={48} outerRadius={78} paddingAngle={3} dataKey="value" stroke="none">
+                <Pie data={lifecycleData} cx="50%" cy="46%" innerRadius={48} outerRadius={78} paddingAngle={3} dataKey="value" stroke="none" isAnimationActive={false}>
                   {lifecycleData.map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
                 </Pie>
                 <Tooltip content={<CustomTooltip />} />

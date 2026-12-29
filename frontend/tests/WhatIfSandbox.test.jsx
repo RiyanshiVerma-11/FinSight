@@ -244,4 +244,71 @@ describe('WhatIfPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: /Manual/i }));
     expect(screen.queryByText(/Retention ROI \(CAC vs LTV\)/i)).not.toBeInTheDocument();
   });
+
+  it('places selected preset checkmark inline without overlapping badge and ignores stale async explain-roi responses', async () => {
+    let resolveSlowExplain;
+    const slowExplainPromise = new Promise((resolve) => {
+      resolveSlowExplain = resolve;
+    });
+
+    vi.mocked(axios.post).mockImplementation((url, payload) => {
+      if (url.includes('/whatif')) {
+        const isFirst = payload.delta_pct === 20;
+        return Promise.resolve({
+          data: {
+            original_churn: 0.25,
+            simulated_churn: isFirst ? 0.22 : 0.20,
+            churn_reduction_pct: isFirst ? -12 : -20,
+            users_affected: 100,
+            revenue_saved: isFirst ? 12345 : 25000,
+            revenue_protected: isFirst ? 12345 : 25000,
+            ltv_saved: isFirst ? 40000 : 90000,
+            feature_importance: 0.25,
+            recommendation: isFirst ? 'Slow sim' : 'Fast sim',
+          },
+        });
+      }
+      if (url.includes('/explain-roi')) {
+        if (payload.ltv_gained === 40000) {
+          return slowExplainPromise;
+        }
+        return Promise.resolve({ data: { explanation: 'Fresh explanation for latest slider state.' } });
+      }
+      return Promise.reject(new Error('Unexpected call'));
+    });
+
+    render(
+      <WhatIfPanel
+        segments={{ ...MOCK_SEGMENTS, 'About to Sleep': 56 }}
+        domain="upi"
+        segChurn={[{ segment: 'At Risk', avg_churn: 0.25, est_ltv: 5000, avg_monetary: 5000, intervention_cost: 150 }]}
+      />
+    );
+
+    const cashbackBtn = screen.getByText(/Direct ₹100 Cashback Nudge/i).closest('button');
+    await userEvent.click(cashbackBtn);
+
+    await waitFor(() => {
+      const check = screen.getByLabelText('Selected preset');
+      expect(check).toBeInTheDocument();
+      expect(check.style.position).toBe('static');
+      expect(screen.getByText('₹12,345')).toBeInTheDocument();
+    });
+
+    // Launch a second preset before the slow first /explain-roi settles
+    const idleBtn = screen.getByText(/Early Idle-Gap Recovery/i).closest('button');
+    await userEvent.click(idleBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText('Fresh explanation for latest slider state.')).toBeInTheDocument();
+      expect(screen.getByText('₹25,000')).toBeInTheDocument();
+    });
+
+    // Even after the earlier slow /explain-roi resolves, stale copy must NOT overwrite the newer explanation
+    resolveSlowExplain({ data: { explanation: 'Stale explanation from previous request.' } });
+    await waitFor(() => {
+      expect(screen.getByText('Fresh explanation for latest slider state.')).toBeInTheDocument();
+      expect(screen.queryByText('Stale explanation from previous request.')).not.toBeInTheDocument();
+    });
+  });
 });

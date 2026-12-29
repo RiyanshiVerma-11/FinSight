@@ -240,8 +240,8 @@ export default function CustomerDrilldownDrawer({
                   </span>
                 </div>
 
-                <div style={{ height: 145, width: '100%' }} role="img" aria-label={`Spend trend chart for ${user.user_id}`}>
-                  <ResponsiveContainer width="100%" height="100%">
+                <div style={{ height: 145, width: '100%', minWidth: 0 }} role="img" aria-label={`Spend trend chart for ${user.user_id}`}>
+                  <ResponsiveContainer width="100%" height={145} minWidth={0}>
                     <AreaChart data={trend.points} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                       <defs>
                         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
@@ -253,7 +253,7 @@ export default function CustomerDrilldownDrawer({
                       <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#475569', fontWeight: 600 }} />
                       <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#596579' }} tickFormatter={(v) => formatCurrency(v)} width={56} />
                       <Tooltip content={<SpendTrendTooltip />} />
-                      <Area type="monotone" dataKey="spend" stroke={trendStroke} strokeWidth={2.2} fill={`url(#${gradId})`} />
+                      <Area type="monotone" dataKey="spend" stroke={trendStroke} strokeWidth={2.2} fill={`url(#${gradId})`} isAnimationActive={false} />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>

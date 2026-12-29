@@ -32,8 +32,8 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
           <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.85rem' }}>
             Red bars pushing right raise the chance a customer leaves. Green bars pushing left help keep them coming back. Longer bars matter more.
           </p>
-          <div className="chart-wrapper" style={{ height: Math.max(300, Math.min((shapData || []).length, 12) * 26) }}>
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="chart-wrapper" style={{ width: '100%', minWidth: 0, height: Math.max(300, Math.min((shapData || []).length, 12) * 26) }}>
+            <ResponsiveContainer width="100%" height={Math.max(300, Math.min((shapData || []).length, 12) * 26)} minWidth={0}>
               <BarChart
                 data={(shapData || []).slice(0, 12).map(item => {
                   const isIncrease = item.direction === 'increases_churn';
@@ -49,7 +49,7 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
                 <XAxis type="number" tick={{ fontSize: 10 }} axisLine={false} />
                 <YAxis type="category" dataKey="feature" interval={0} width={165} tickFormatter={formatFeatureName} tick={{ fontSize: 10.5, fill: '#334155', fontWeight: 700 }} axisLine={false} tickLine={false} />
                 <Tooltip content={<CustomTooltip />} />
-                <Bar dataKey="shap_val" radius={[0, 4, 4, 0]}>
+                <Bar dataKey="shap_val" radius={[0, 4, 4, 0]} isAnimationActive={false}>
                   {(shapData || []).slice(0, 12).map((item, i) => (
                     <Cell
                       key={i}
@@ -230,12 +230,12 @@ export default function ExplainabilityTab({ data, s, globalSimResult, exportPDF,
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem' }}>
-              <div style={{ width: 56, height: 56 }} role="img" aria-label={`Prediction accuracy ${formatMetricPct(s?.metrics?.roc_auc)}`}>
-                <ResponsiveContainer width="100%" height="100%">
+              <div style={{ width: 56, height: 56, flexShrink: 0 }} role="img" aria-label={`Prediction accuracy ${formatMetricPct(s?.metrics?.roc_auc)}`}>
+                <ResponsiveContainer width={56} height={56}>
                   <PieChart>
                     <Pie data={[{ value: s?.metrics?.roc_auc || 0 }, { value: 1 - (s?.metrics?.roc_auc || 0) }]}
                       cx="50%" cy="50%" innerRadius={19} outerRadius={26} startAngle={90} endAngle={-270}
-                      dataKey="value" stroke="none">
+                      dataKey="value" stroke="none" isAnimationActive={false}>
                       <Cell fill="#059669" />
                       <Cell fill="#e2e8f0" />
                     </Pie>

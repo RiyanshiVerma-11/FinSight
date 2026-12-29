@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import axios from 'axios';
 import confetti from 'canvas-confetti';
 import {
@@ -320,12 +320,32 @@ export default function WhatIfSandbox({
   const [mode, setMode] = useState('presets'); // 'presets' | 'campaign' | 'manual'
   const [abTest, setAbTest] = useState(null);
   const [roiExplanation, setRoiExplanation] = useState(null);
+  const simRequestIdRef = useRef(0);
+  const sliderDebounceRef = useRef(null);
 
   const segmentNames = useMemo(() => segments ? Object.keys(segments) : [], [segments]);
   const currentDomain = (domain || s?.domain || 'generic').toLowerCase();
   const activeDatasetKey = datasetKey || s?.dataset_key || '';
 
+  const invalidatePendingSimulation = () => {
+    if (sliderDebounceRef.current) {
+      clearTimeout(sliderDebounceRef.current);
+      sliderDebounceRef.current = null;
+    }
+    simRequestIdRef.current += 1;
+    setLoading(false);
+  };
+
+  useEffect(() => () => {
+    if (sliderDebounceRef.current) {
+      clearTimeout(sliderDebounceRef.current);
+      sliderDebounceRef.current = null;
+    }
+    simRequestIdRef.current += 1;
+  }, []);
+
   useEffect(() => {
+    invalidatePendingSimulation();
     setResult(null);
     setSimError(null);
     setRoiExplanation(null);
@@ -433,6 +453,11 @@ export default function WhatIfSandbox({
   const runSimulation = async (overrideFeature, overrideDelta, overrideSegment, overrideAction) => {
     const sName = overrideSegment !== undefined ? overrideSegment : segment;
     if (!sName) return;
+    if (sliderDebounceRef.current) {
+      clearTimeout(sliderDebounceRef.current);
+      sliderDebounceRef.current = null;
+    }
+    const requestId = ++simRequestIdRef.current;
     setLoading(true);
     setSimError(null);
     setRoiExplanation(null);
@@ -443,6 +468,7 @@ export default function WhatIfSandbox({
       const payload = { segment: sName, feature: f, delta_pct: d };
       if (activeDatasetKey) payload.dataset_key = activeDatasetKey;
       const r = await axios.post(`${API_URL}/whatif`, payload);
+      if (simRequestIdRef.current !== requestId) return;
       const resData = r.data;
       setResult(resData);
       if (onSimulationResult) onSimulationResult(resData);
@@ -479,6 +505,7 @@ export default function WhatIfSandbox({
           ltv_gained: ltvGained,
           is_profitable: profitable
         });
+        if (simRequestIdRef.current !== requestId) return;
         setRoiExplanation(explainR.data.explanation);
         if (profitable) {
           confetti({
@@ -489,10 +516,12 @@ export default function WhatIfSandbox({
           });
         }
       } catch (ex) {
+        if (simRequestIdRef.current !== requestId) return;
         console.error('LLM Explanation error', ex);
       }
 
     } catch (e) {
+      if (simRequestIdRef.current !== requestId) return;
       console.error('Simulation error', e);
       const detail = e?.response?.data?.detail;
       setSimError(
@@ -500,8 +529,11 @@ export default function WhatIfSandbox({
           ? detail
           : 'Could not run What-If simulation right now. Ensure the backend server is awake and retry.'
       );
+    } finally {
+      if (simRequestIdRef.current === requestId) {
+        setLoading(false);
+      }
     }
-    setLoading(false);
   };
 
   const generateAbTest = () => {
@@ -562,6 +594,7 @@ export default function WhatIfSandbox({
           <button
             className={`whatif-mode-btn ${mode === 'presets' ? 'active' : ''}`}
             onClick={() => {
+              invalidatePendingSimulation();
               setMode('presets');
               setResult(null);
               setRoiExplanation(null);
@@ -574,6 +607,7 @@ export default function WhatIfSandbox({
           <button
             className={`whatif-mode-btn ${mode === 'campaign' ? 'active' : ''}`}
             onClick={() => {
+              invalidatePendingSimulation();
               setMode('campaign');
               setResult(null);
               setRoiExplanation(null);
@@ -586,6 +620,7 @@ export default function WhatIfSandbox({
           <button
             className={`whatif-mode-btn ${mode === 'manual' ? 'active' : ''}`}
             onClick={() => {
+              invalidatePendingSimulation();
               setMode('manual');
               setActivePreset(null);
               setActiveCampaign(null);
@@ -612,6 +647,7 @@ export default function WhatIfSandbox({
           value={segment}
           onChange={e => {
             const newSeg = e.target.value;
+            invalidatePendingSimulation();
             setSegment(newSeg);
             // Clear stale result immediately so old segment's insight isn't shown
             setResult(null);
@@ -688,18 +724,29 @@ export default function WhatIfSandbox({
                     }}
                   >
                     <div style={{ width: '100%' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginBottom: '0.4rem' }}>
-                        <div className="campaign-card-icon" style={{ margin: 0, width: 30, height: 30 }}><Icon size={14} /></div>
-                        <span className="badge" style={{
-                          background: isActive ? 'rgba(99,102,241,0.1)' : 'rgba(99,102,241,0.06)',
-                          color: 'var(--primary)',
-                          fontSize: '0.58rem',
-                          padding: '0.12rem 0.4rem',
-                          textTransform: 'uppercase',
-                          fontWeight: 800
-                        }}>
-                          {p.badge}
-                        </span>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', width: '100%', marginBottom: '0.4rem' }}>
+                        <div className="campaign-card-icon" style={{ margin: 0, width: 30, height: 30, flexShrink: 0 }}><Icon size={14} /></div>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+                          <span className="badge" style={{
+                            background: isActive ? 'rgba(99,102,241,0.1)' : 'rgba(99,102,241,0.06)',
+                            color: 'var(--primary)',
+                            fontSize: '0.58rem',
+                            padding: '0.12rem 0.4rem',
+                            textTransform: 'uppercase',
+                            fontWeight: 800
+                          }}>
+                            {p.badge}
+                          </span>
+                          {isActive && (
+                            <span
+                              className="campaign-card-check"
+                              style={{ position: 'static', lineHeight: 1 }}
+                              aria-label="Selected preset"
+                            >
+                              ✓
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <div className="campaign-card-label" style={{ fontSize: '0.8rem', fontWeight: 800, marginBottom: '0.2rem' }}>{p.title}</div>
 
@@ -721,8 +768,6 @@ export default function WhatIfSandbox({
                         {p.description}
                       </div>
                     </div>
-
-                    {isActive && <div className="campaign-card-check" style={{ top: '0.8rem', right: '0.85rem' }}>✓</div>}
                   </motion.button>
                 );
               })}
@@ -801,10 +846,17 @@ export default function WhatIfSandbox({
                 <input
                   type="range" min={-50} max={100} value={delta}
                   onChange={e => {
-                    setDelta(Number(e.target.value));
+                    const nextDelta = Number(e.target.value);
+                    setDelta(nextDelta);
                     setActivePreset(null);
                     setActiveCampaign(null);
-                    if (segment) runSimulation(feature, Number(e.target.value), segment, null);
+                    if (segment) {
+                      if (sliderDebounceRef.current) clearTimeout(sliderDebounceRef.current);
+                      sliderDebounceRef.current = setTimeout(() => {
+                        sliderDebounceRef.current = null;
+                        runSimulation(feature, nextDelta, segment, null);
+                      }, 140);
+                    }
                   }}
                   style={{ width: '100%', accentColor: '#6366f1' }}
                 />
